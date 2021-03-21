@@ -1,0 +1,188 @@
+﻿using System;
+using System.Linq;
+using UnityEngine;
+using Zenject;
+using Emu;
+using System.Collections.Generic;
+using UnityWebrtc.Marshalling;
+
+public class ServerGameWorkflow : WorkflowManager, IWorkflow
+{
+
+    float timeAlone = 0f;
+
+    int lastPushFrameId = 0;
+
+    ServerGameState state = ServerGameState.New;
+
+    [Inject]
+    NetworkDataManager networkDataManager;
+
+    [Inject]
+    IEmuVideoSource videoSource;
+
+    [Inject]
+    PeerConnectionManager peerConnectionManager;
+
+    [Inject]
+    private EmuAudioStreamingWorkflow audioStreaming;
+
+    public void Awake()
+    {
+        Application.targetFrameRate = 60;
+    }
+
+    public void Start()
+    {
+        currentWorkflow = this;
+    }
+
+    public void WorkflowEnable()
+    {
+        lastPushFrameId = 0;
+        timeAlone = 0f;
+        if (videoSource.Frame != null)
+        {
+            videoSource.Frame.FrameId = 0;
+        }
+        peerConnectionManager.WorkflowEnable();
+        state = ServerGameState.New;
+    }
+
+    public void WorkflowDisable()
+    {
+        lastPushFrameId = 0;
+        timeAlone = 0f;
+        if (videoSource.Frame != null)
+        {
+            videoSource.Frame.FrameId = 0;
+        }
+        peerConnectionManager.WorkflowDisable();
+        videoSource.StopVideoSource();
+        state = ServerGameState.Closed;
+    }
+
+    public IWorkflow WorkflowUpdate()
+    {
+        // UpdateSubworkflow
+        peerConnectionManager.WorkflowUpdate();
+
+        if (state == ServerGameState.New)
+        {
+            if(networkDataManager.ConnectionState == ConnectionState.CONNECTED)
+            {
+                Debug.Log("Switch ServerGameState from New to JoinMatch");
+                networkDataManager.JoinMatch();
+                state = ServerGameState.JoinMatch;
+            }
+        }
+        else if (state == ServerGameState.JoinMatch)
+        {
+            if (networkDataManager.CurrentMatch != null && networkDataManager.CurrentMatch.Match != null)
+            {
+                Debug.Log("Switch ServerGameState from JoinMatch to WaitForClient");
+                state = ServerGameState.WaitForClient;
+            }
+        }
+        else if (state == ServerGameState.WaitForClient)
+        {
+            // Wait for at least one client connected
+            foreach (NativePeer peer in peerConnectionManager.PeerConnection)
+            {
+                if (peer.IceConnectionState == ConnectionState.CONNECTED)
+                {
+                    Debug.LogWarning("Switch ServerGameState from WaitForClient to GameInProgress");
+                    videoSource.StartVideoSource();
+                    state = ServerGameState.GameInProgress;
+                }
+            }
+        }
+        else if (state == ServerGameState.GameInProgress)
+        {
+            // Video Streaming
+            if (videoSource.Frame != null && videoSource.Frame.FrameId > lastPushFrameId)
+            {
+                // Update the I420 Frame
+                lastPushFrameId = videoSource.Frame.FrameId;
+                UpdateI420Frame(videoSource.Frame);
+                // Broadcast the frame to connected clients
+                foreach (NativePeer peer in peerConnectionManager.PeerConnection)
+                {
+                    if (peer.IceConnectionState == ConnectionState.CONNECTED)
+                    {
+                        NativePeer.NativeMethods.PushFrame(peer.PeerId);
+                    }
+                }
+            }
+
+            // Audio Streaming workflow
+            audioStreaming.WorkflowUpdate();
+
+        }
+
+        if(IdleTimeout()) {
+            #if UNITY_EDITOR
+                UnityEditor.EditorApplication.isPlaying = false;
+            #endif
+            Application.Quit();
+        }
+
+        return null;
+    }
+
+
+    #region Private Functions
+    private void UpdateI420Frame(Argb32VideoFrame frame)
+    {
+
+        IntPtr mdY = NativePeer.NativeMethods.MutableDataY();
+        if (mdY == IntPtr.Zero)
+        {
+            Debug.LogWarning($"initialize frame {frame.Width} {frame.Height}");
+            NativePeer.NativeMethods.InitializeVideoStreamingService(frame.Width, frame.Height);
+            mdY = NativePeer.NativeMethods.MutableDataY();
+        }
+
+        IntPtr mdU = NativePeer.NativeMethods.MutableDataU();
+        IntPtr mdV = NativePeer.NativeMethods.MutableDataV();
+
+
+        TextureConversion.NP_BGRAToI420(frame.Ptr,
+                                                (uint)frame.Width, (uint)frame.Height,
+                                                mdY, NativePeer.NativeMethods.StrideY(),
+                                                mdU, NativePeer.NativeMethods.StrideU(),
+                                                mdV, NativePeer.NativeMethods.StrideV());
+
+    }
+
+    private bool IdleTimeout()
+    {
+        if(networkDataManager.CurrentMatch.ConnecteHumanPlayers < 1)
+        {
+            timeAlone = timeAlone + Time.deltaTime;
+            // Check if we have reached beyond idle seconds.
+            if (timeAlone > 60.0f)
+            {
+                Debug.Log(" Quit application ");
+                return true;
+            }
+        }
+        else
+        {
+            timeAlone = 0f;
+            return false;
+        }
+
+        return false;
+    }
+
+    private enum ServerGameState
+    {
+        New,
+        JoinMatch,
+        WaitForClient,
+        GameInProgress,
+        Closed
+    }
+    #endregion
+}
