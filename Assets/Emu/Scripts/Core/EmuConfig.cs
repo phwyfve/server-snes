@@ -69,6 +69,8 @@ public class EmuConfig
     public string stunServer;
     [SerializeField]
     public string romName;
+    [SerializeField]
+    public int nativeLogLevel = 2;
 
 #endregion
 

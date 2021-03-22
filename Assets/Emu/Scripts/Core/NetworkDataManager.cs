@@ -27,7 +27,7 @@ public class EmuMatch
     public int NbPlayers;
     public List<IUserPresence> ConnectedOpponents = new List<IUserPresence>();
     public bool ServerJoinedMatch;
-    public int ConnecteHumanPlayers {
+    public int ConnectedHumanPlayers {
         get 
         {
             return (ServerJoinedMatch ? ConnectedOpponents.Count - 1 : ConnectedOpponents.Count);

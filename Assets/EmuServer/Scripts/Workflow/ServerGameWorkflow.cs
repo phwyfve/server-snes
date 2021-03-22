@@ -157,7 +157,7 @@ public class ServerGameWorkflow : WorkflowManager, IWorkflow
 
     private bool IdleTimeout()
     {
-        if(networkDataManager.CurrentMatch.ConnecteHumanPlayers < 1)
+        if(networkDataManager.CurrentMatch?.ConnectedHumanPlayers < 1)
         {
             timeAlone = timeAlone + Time.deltaTime;
             // Check if we have reached beyond idle seconds.

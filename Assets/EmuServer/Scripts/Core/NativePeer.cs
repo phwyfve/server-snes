@@ -455,7 +455,7 @@ namespace UnityWebrtc.Marshalling
         /// </remarks>
         private GCHandle peerHandle;
         
-        public NativePeer(List<string> turnUrls, string username, string credential, int remotePeerId = -1)
+        public NativePeer(int logLevel, List<string> turnUrls, string username, string credential, int remotePeerId = -1)
         {
             // create a gc-pinned handle to ourselves, to be passed as userdata in the callbacks
             // this allows us to use il2cpp callbacks (which require static handlers) but still keep
@@ -464,7 +464,7 @@ namespace UnityWebrtc.Marshalling
 
             _remotePeerId = remotePeerId;
 
-            NativeMethods.EnableLogging(2);
+            NativeMethods.EnableLogging(logLevel);
 
             peerId = NativeMethods.CreatePeerConnection(turnUrls.ToArray(),
                 turnUrls.Count,
