@@ -3,5 +3,5 @@
 	"serverPort": "7350",
 	"stunServer": "stun:andy3d-dev-turn-server.westeurope.cloudapp.azure.com",
 	"romName": "Super Street Fighter II (Europe).sfc",
-	"idleTimeout": "Super Street Fighter II (Europe).sfc"
+	"nativeLogLevel": "2"
 }

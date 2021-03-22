@@ -123,7 +123,7 @@ public class PeerConnectionManager : MonoBehaviour, IWorkflow
                 if (sdp.Type == "offer") 
                 {
                     Debug.Log("Create new peer connection for remote peer id " + sdp.PeerConnectionId);
-                    NativePeer newNativePeer = new NativePeer(_stuns, "", "", sdp.PeerConnectionId);
+                    NativePeer newNativePeer = new NativePeer(emuConfig.nativeLogLevel, _stuns, "", "", sdp.PeerConnectionId);
                     _peerConnection.Add(newNativePeer);
                     newNativePeer.LocalSdpReadytoSend += NPLocalSdpReadytoSend;
                     newNativePeer.IceConnectionStateChanged += NPIceConnectionStateChanged;
