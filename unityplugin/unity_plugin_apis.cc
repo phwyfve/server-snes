@@ -26,9 +26,10 @@ int CreatePeerConnection(const char** turn_urls,
                          const int no_of_urls,
                          const char* username,
                          const char* credential,
-                         bool mandatory_receive_video) {
+                         bool mandatory_receive_video,
+                         const uint8_t* managedPointer) {
   g_peer_connection_map[g_peer_connection_id] =
-      new rtc::RefCountedObject<SimplePeerConnection>();
+      new rtc::RefCountedObject<SimplePeerConnection>((uint8_t*)managedPointer);
 
   if (!g_peer_connection_map[g_peer_connection_id]->InitializePeerConnection(
           turn_urls, no_of_urls, username, credential, mandatory_receive_video))
@@ -297,7 +298,7 @@ void PushFrame (int peer_connection_id, int trackId)
 // Logging, -1 to stop logging
 void EnableLogging (int log_level)
 {
-	if (log_level > 0)
+	if (log_level >= 0)
 	{
 		rtc::LogMessage::LogToDebug ((rtc::LoggingSeverity)log_level);
 	}

@@ -7,8 +7,8 @@ using UnityEngine;
 
 namespace UnityWebrtc.Marshalling
 {
-    
-    
+
+
 
     /// <summary>
     /// A peer, backed by a native-library implementation
@@ -62,7 +62,9 @@ namespace UnityWebrtc.Marshalling
             public static extern int CreatePeerConnection(string[] turnUrls,
                 int noOfUrls,
                 string username,
-                string credential, IntPtr dataPtr);
+                string credential, 
+                bool mandatoryReceive, 
+                IntPtr dataPtr);
 
             [DllImport(dllPath, CallingConvention = CallingConvention.Cdecl)]
             public static extern bool ClosePeerConnection(int peerConnectionId);
@@ -192,7 +194,7 @@ namespace UnityWebrtc.Marshalling
                 IntPtr userData);
 
             [DllImport(dllPath, CallingConvention = CallingConvention.Cdecl)]
-            public static extern bool RegisterOnIceConnectionStateChange(int peerConnectionId, 
+            public static extern bool RegisterOnIceConnectionStateChange(int peerConnectionId,
                 IceConnectionStateChange callback,
                 IntPtr userData);
 
@@ -265,7 +267,7 @@ namespace UnityWebrtc.Marshalling
                         numberOfFrames);
                 }
             }
-            
+
             [MonoPInvokeCallback(typeof(NativeMethods.I420FrameReady))]
             public static void LocalI420FrameReady_Global(IntPtr dataY,
                 IntPtr dataU,
@@ -333,8 +335,7 @@ namespace UnityWebrtc.Marshalling
                 string sdp,
                 IntPtr userData)
             {
-                Debug.Log("LocalSdpReadytoSend " + sdp);
-                var handle = GCHandle.FromIntPtr(userData);
+                Debug.Log("LocalSdpReadytoSend " + sdp);                var handle = GCHandle.FromIntPtr(userData);
                 var peer = handle.Target as NativePeer;
 
                 if (peer.LocalSdpReadytoSend != null)
@@ -366,10 +367,10 @@ namespace UnityWebrtc.Marshalling
             public static void IceConnectionStateChanged_Global(int iceConnectionState,
                 IntPtr userData)
             {
+                Debug.Log("iceConnectionStateChanged " + iceConnectionState);
                 var handle = GCHandle.FromIntPtr(userData);
                 var peer = handle.Target as NativePeer;
 
-                Debug.Log("iceConnectionStateChanged " + iceConnectionState);
                 peer.IceConnectionState = (ConnectionState)iceConnectionState;
 
                 if (peer.IceConnectionStateChanged != null)
@@ -381,7 +382,7 @@ namespace UnityWebrtc.Marshalling
 
 
         }
-        
+
         /// <summary>
         /// Event that occurs when the local data channel is ready
         /// </summary>
@@ -454,13 +455,14 @@ namespace UnityWebrtc.Marshalling
         /// our instance-based interface on the managed side
         /// </remarks>
         private GCHandle peerHandle;
-        
+
         public NativePeer(int logLevel, List<string> turnUrls, string username, string credential, int remotePeerId = -1)
         {
             // create a gc-pinned handle to ourselves, to be passed as userdata in the callbacks
             // this allows us to use il2cpp callbacks (which require static handlers) but still keep
             // our instance-based interface on the managed side
             peerHandle = GCHandle.Alloc(this);
+            IntPtr nativePointer = GCHandle.ToIntPtr(peerHandle);
 
             _remotePeerId = remotePeerId;
 
@@ -470,36 +472,20 @@ namespace UnityWebrtc.Marshalling
                 turnUrls.Count,
                 username,
                 credential,
-                GCHandle.ToIntPtr(peerHandle));
+                false,
+                nativePointer);
 
             // register callbacks
-            NativeMethods.RegisterOnLocalDataChannelReady(peerId,
-                NativeCallbacks.LocalDataChannelReady_Global,
-                GCHandle.ToIntPtr(peerHandle));
-            NativeMethods.RegisterOnDataFromDataChannelReady(peerId,
-                NativeCallbacks.DataFromDataChannelReady_Global,
-                GCHandle.ToIntPtr(peerHandle));
             NativeMethods.RegisterOnFailure(peerId,
                 NativeCallbacks.FailureMessage_Global,
-                GCHandle.ToIntPtr(peerHandle));
-            NativeMethods.RegisterOnAudioBusReady(peerId,
-                NativeCallbacks.AudioBusReady_Global,
-                GCHandle.ToIntPtr(peerHandle));
-            NativeMethods.RegisterOnLocalI420FrameReady(peerId,
-                NativeCallbacks.LocalI420FrameReady_Global,
-                GCHandle.ToIntPtr(peerHandle));
-            NativeMethods.RegisterOnRemoteI420FrameReady(peerId,
-                NativeCallbacks.RemoteI420FrameReady_Global,
-                GCHandle.ToIntPtr(peerHandle));
+                nativePointer);
             NativeMethods.RegisterOnLocalSdpWithIceReadytoSend(peerId,
                 NativeCallbacks.LocalSdpReadytoSend_Global,
-                GCHandle.ToIntPtr(peerHandle));
-            NativeMethods.RegisterOnIceCandiateReadytoSend(peerId,
-                NativeCallbacks.IceCandiateReadytoSend_Global,
-                GCHandle.ToIntPtr(peerHandle));
+                nativePointer);
             NativeMethods.RegisterOnIceConnectionStateChange(peerId,
                 NativeCallbacks.IceConnectionStateChanged_Global,
-                GCHandle.ToIntPtr(peerHandle));
+                nativePointer);
+
         }
 
 #region IPeer

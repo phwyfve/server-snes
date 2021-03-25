@@ -33,7 +33,7 @@ class SimplePeerConnection : public webrtc::PeerConnectionObserver,
                              public webrtc::DataChannelObserver,
                              public webrtc::AudioTrackSinkInterface {
  public:
-  SimplePeerConnection() {}
+  SimplePeerConnection(uint8_t* managedPointerParam) : managedPointer(managedPointerParam) {}
   ~SimplePeerConnection() {}
 
   bool InitializePeerConnection(const char** turn_urls,
@@ -116,9 +116,6 @@ class SimplePeerConnection : public webrtc::PeerConnectionObserver,
   // Get remote audio tracks ssrcs.
   std::vector<uint32_t> GetRemoteAudioTrackSsrcs();
 
-  // additional private functions
-  void OnIceGatheringTiemout ();
-
  private:
   rtc::scoped_refptr<webrtc::PeerConnectionInterface> peer_connection_;
   rtc::scoped_refptr<webrtc::DataChannelInterface> data_channel_;
@@ -153,10 +150,10 @@ class SimplePeerConnection : public webrtc::PeerConnectionObserver,
   // Candidates to be added to sdp
   std::vector<webrtc::IceCandidateInterface*> savedCandidates;
   // the sdp to be amended (with ice candidates)
-  webrtc::SessionDescriptionInterface* localSdp;
-  webrtc::PeerConnectionInterface::IceGatheringState localGatheringState;
-  // Ice gathering timer. Inspired from SIPJs : http://sipjs.com/api/0.7.0/ua_configuration_parameters/#icecheckingtimeout 
-  std::unique_ptr<rtc::AsyncInvoker> iceGatheringTimeoutInvoker;
+  webrtc::SessionDescriptionInterface* localSdp = nullptr;
+
+  // managed pointer (passed by C#)
+  uint8_t* managedPointer;
 
   LOCALSDPREADYTOSEND_CALLBACK OnLocalSdpWithIceReady = nullptr;
   ICECONNECTIONSTATECHANGE_CALLBACK OnIceConnectionStateChange = nullptr;
