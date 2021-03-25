@@ -118,13 +118,13 @@ bool SimplePeerConnection::InitializePeerConnection(const char** turn_urls,
                                                     const int no_of_urls,
                                                     const char* username,
                                                     const char* credential,
-                                                    bool is_receiver) {
+                                                    bool mandatory_receive_video) {
   RTC_DCHECK(peer_connection_.get() == nullptr);
 
   if (g_peer_connection_factory == nullptr) {
-    g_worker_thread = rtc::Thread::Create();
+    g_worker_thread = rtc::Thread::CreateWithSocketServer();
     g_worker_thread->Start();
-    g_signaling_thread = rtc::Thread::Create();
+    g_signaling_thread = rtc::Thread::CreateWithSocketServer();
     g_signaling_thread->Start();
 
     g_peer_connection_factory = webrtc::CreatePeerConnectionFactory(
@@ -145,12 +145,13 @@ bool SimplePeerConnection::InitializePeerConnection(const char** turn_urls,
   }
 
   g_peer_count++;
+
   if (!CreatePeerConnection(turn_urls, no_of_urls, username, credential)) {
     DeletePeerConnection();
     return false;
   }
 
-  mandatory_receive_ = is_receiver;
+  mandatory_receive_ = mandatory_receive_video;
   return peer_connection_.get() != nullptr;
 }
 
@@ -161,8 +162,8 @@ bool SimplePeerConnection::CreatePeerConnection(const char** turn_urls,
   RTC_DCHECK(g_peer_connection_factory.get() != nullptr);
   RTC_DCHECK(peer_connection_.get() == nullptr);
 
-  local_video_observer_.reset(new VideoObserver());
-  remote_video_observer_.reset(new VideoObserver());
+  local_video_observer_.reset(new VideoObserver(managedPointer));
+  remote_video_observer_.reset(new VideoObserver(managedPointer));
 
   // Add the turn server.
   if (turn_urls != nullptr) {
@@ -259,12 +260,15 @@ void SimplePeerConnection::OnSuccess(
     webrtc::SessionDescriptionInterface* desc) {
   peer_connection_->SetLocalDescription(
       DummySetSessionDescriptionObserver::Create(), desc);
+  
+  //Copy the sdp
+  localSdp = desc;
 
   std::string sdp;
   desc->ToString(&sdp);
 
   if (OnLocalSdpReady)
-    OnLocalSdpReady(desc->type().c_str(), sdp.c_str());
+    OnLocalSdpReady(desc->type().c_str(), sdp.c_str(), managedPointer);
 }
 
 void SimplePeerConnection::OnFailure(webrtc::RTCError error) {
@@ -272,7 +276,7 @@ void SimplePeerConnection::OnFailure(webrtc::RTCError error) {
 
   // TODO(hta): include error.type in the message
   if (OnFailureMessage)
-    OnFailureMessage(error.message());
+    OnFailureMessage(error.message(), managedPointer);
 }
 
 void SimplePeerConnection::OnIceCandidate(
@@ -287,7 +291,7 @@ void SimplePeerConnection::OnIceCandidate(
 
   if (OnIceCandiateReady)
     OnIceCandiateReady(sdp.c_str(), candidate->sdp_mline_index(),
-                       candidate->sdp_mid().c_str());
+                       candidate->sdp_mid().c_str(), managedPointer);
 }
 
 void SimplePeerConnection::RegisterOnLocalI420FrameReady(
@@ -431,9 +435,7 @@ void SimplePeerConnection::AddStreams(bool audio_only) {
   std::string id = audio_track->id();
   stream->AddTrack(audio_track);
 
-  RTC_LOG(LS_ERROR) << ("ASSSSSSSSSS");
   if (!audio_only) {
-    RTC_LOG(LS_ERROR) << ("ASSSSSSSSSS22");
   
     customVideoCapturer = new CustomVideoCapturer ();
     rtc::scoped_refptr<webrtc::VideoTrackInterface> video_track (
@@ -474,7 +476,7 @@ void SimplePeerConnection::AddStreams(bool audio_only) {
                                                     source.release()));
     stream->AddTrack(video_track);
 #else
-    rtc::scoped_refptr<CapturerTrackSource> video_device =
+    /*rtc::scoped_refptr<CapturerTrackSource> video_device =
         CapturerTrackSource::Create();
     if (video_device) {
       rtc::scoped_refptr<webrtc::VideoTrackInterface> video_track(
@@ -482,7 +484,7 @@ void SimplePeerConnection::AddStreams(bool audio_only) {
                                                       video_device));
 
       stream->AddTrack(video_track);
-    }
+    }*/
 #endif
     if (local_video_observer_ && !stream->GetVideoTracks().empty()) {
       stream->GetVideoTracks()[0]->AddOrUpdateSink(local_video_observer_.get(),
@@ -544,7 +546,7 @@ void SimplePeerConnection::OnStateChange() {
     webrtc::DataChannelInterface::DataState state = data_channel_->state();
     if (state == webrtc::DataChannelInterface::kOpen) {
       if (OnLocalDataChannelReady)
-        OnLocalDataChannelReady();
+        OnLocalDataChannelReady(managedPointer);
       RTC_LOG(LS_INFO) << "Data channel is open";
     }
   }
@@ -557,7 +559,7 @@ void SimplePeerConnection::OnMessage(const webrtc::DataBuffer& buffer) {
   memcpy(msg, buffer.data.data(), size);
   msg[size] = 0;
   if (OnDataFromDataChannelReady)
-    OnDataFromDataChannelReady(msg);
+    OnDataFromDataChannelReady(msg, managedPointer);
   delete[] msg;
 }
 
@@ -570,7 +572,7 @@ void SimplePeerConnection::OnData(const void* audio_data,
   if (OnAudioReady)
     OnAudioReady(audio_data, bits_per_sample, sample_rate,
                  static_cast<int>(number_of_channels),
-                 static_cast<int>(number_of_frames));
+                 static_cast<int>(number_of_frames), managedPointer);
 }
 
 std::vector<uint32_t> SimplePeerConnection::GetRemoteAudioTrackSsrcs() {
@@ -624,36 +626,30 @@ void SimplePeerConnection::OnIceConnectionChange (webrtc::PeerConnectionInterfac
 
 	RTC_LOG (INFO) << __FUNCTION__ << " " << new_state;
 	if (OnIceConnectionStateChange)
-		OnIceConnectionStateChange (new_state);
+		OnIceConnectionStateChange (new_state, managedPointer);
 }
 
 void SimplePeerConnection::OnIceGatheringChange (webrtc::PeerConnectionInterface::IceGatheringState new_state)
 {
-	RTC_LOG (INFO) << __FUNCTION__ << " " << new_state;
-	localGatheringState = new_state;
-	if (new_state == webrtc::PeerConnectionInterface::kIceGatheringGathering)
-	{
-		// Gathering started, start gathering timeout
-		iceGatheringTimeoutInvoker.reset (new rtc::AsyncInvoker ());
-		iceGatheringTimeoutInvoker->AsyncInvokeDelayed<void> (RTC_FROM_HERE, rtc::Thread::Current (),
-															   rtc::Bind (&SimplePeerConnection::OnIceGatheringTiemout, this), 2000);
-	}
-}
+  RTC_LOG (INFO) << __FUNCTION__ << " " << new_state;
 
-void SimplePeerConnection::OnIceGatheringTiemout ()
-{
-	// Ice gathering time out, SDP with candidates is ready to send
-	for (size_t i = 0; i < savedCandidates.size (); ++i)
-	{
-		RTC_LOG (INFO) << __FUNCTION__ << "AddCandidate " << i;
-		localSdp->AddCandidate (savedCandidates[i]);
-		delete savedCandidates[i];
-	}
-	savedCandidates.clear ();
+  if (new_state == webrtc::PeerConnectionInterface::kIceGatheringComplete)
+  {
 
-	std::string sdp;
-	localSdp->ToString (&sdp);
+    // Ice gathering time out, SDP with candidates is ready to send
+    for (size_t i = 0; i < savedCandidates.size (); ++i)
+    {
+      localSdp->AddCandidate (savedCandidates[i]);
+      delete savedCandidates[i];
+    }
+    savedCandidates.clear ();
 
-	if (OnLocalSdpWithIceReady)
-    OnLocalSdpWithIceReady (localSdp->type().c_str(), sdp.c_str());
+    std::string sdp;
+    localSdp->ToString (&sdp);
+    RTC_LOG(INFO) << __FUNCTION__ << " sdp with ice: " <<  sdp;
+
+    if (OnLocalSdpWithIceReady) {
+      OnLocalSdpWithIceReady (localSdp->type().c_str(), sdp.c_str(), managedPointer);
+    }
+  }
 }

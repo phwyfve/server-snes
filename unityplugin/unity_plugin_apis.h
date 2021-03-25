@@ -25,20 +25,23 @@ typedef void (*I420FRAMEREADY_CALLBACK)(const uint8_t* data_y,
                                         int stride_v,
                                         int stride_a,
                                         uint32_t width,
-                                        uint32_t height);
-typedef void (*LOCALDATACHANNELREADY_CALLBACK)();
-typedef void (*DATAFROMEDATECHANNELREADY_CALLBACK)(const char* msg);
-typedef void (*FAILURE_CALLBACK)(const char* msg);
-typedef void (*LOCALSDPREADYTOSEND_CALLBACK)(const char* type, const char* sdp);
+                                        uint32_t height,
+                                        const uint8_t* managedPointer);
+typedef void (*LOCALDATACHANNELREADY_CALLBACK)(const uint8_t* managedPointer);
+typedef void (*DATAFROMEDATECHANNELREADY_CALLBACK)(const char* msg, const uint8_t* managedPointer);
+typedef void (*FAILURE_CALLBACK)(const char* msg, const uint8_t* managedPointer);
+typedef void (*LOCALSDPREADYTOSEND_CALLBACK)(const char* type, const char* sdp, const uint8_t* managedPointer);
 typedef void (*ICECANDIDATEREADYTOSEND_CALLBACK)(const char* candidate,
                                                  const int sdp_mline_index,
-                                                 const char* sdp_mid);
+                                                 const char* sdp_mid,
+                                                 const uint8_t* managedPointer);
 typedef void (*AUDIOBUSREADY_CALLBACK)(const void* audio_data,
                                        int bits_per_sample,
                                        int sample_rate,
                                        int number_of_channels,
-                                       int number_of_frames);
-typedef void (*ICECONNECTIONSTATECHANGE_CALLBACK)(const int new_state);
+                                       int number_of_frames,
+                                       const uint8_t* managedPointer);
+typedef void (*ICECONNECTIONSTATECHANGE_CALLBACK)(const int new_state, const uint8_t* managedPointer);
 
 #if defined(WEBRTC_WIN)
 #define WEBRTC_PLUGIN_API __declspec(dllexport)
@@ -51,7 +54,8 @@ WEBRTC_PLUGIN_API int CreatePeerConnection(const char** turn_urls,
                                            const int no_of_urls,
                                            const char* username,
                                            const char* credential,
-                                           bool mandatory_receive_video);
+                                           bool mandatory_receive_video,
+                                           const uint8_t* managedPointer);
 // Close a peerconnection.
 WEBRTC_PLUGIN_API bool ClosePeerConnection(int peer_connection_id);
 // Add a audio stream. If audio_only is true, the stream only has an audio
@@ -111,32 +115,32 @@ WEBRTC_PLUGIN_API bool RegisterOnLocalSdpWithIceReadytoSend (
 		int peer_connection_id,
 		ICECONNECTIONSTATECHANGE_CALLBACK callback);
 
-	// Custom Video Capture Code
-	// Initialize a VideoFrame format.
-	WEBRTC_PLUGIN_API bool InitializeVideoStreamingService (int w, int h, int trackId = 0);
-	// Pointer webrtc frame.
-	WEBRTC_PLUGIN_API const uint8_t* MutableDataY (int trackId = 0);
-	WEBRTC_PLUGIN_API unsigned int StrideY (int trackId = 0);
-	WEBRTC_PLUGIN_API const uint8_t* MutableDataU (int trackId = 0);
-	WEBRTC_PLUGIN_API unsigned int StrideU (int trackId = 0);
-	WEBRTC_PLUGIN_API const uint8_t*  MutableDataV (int trackId = 0);
-	WEBRTC_PLUGIN_API unsigned int StrideV (int trackId = 0);
-	// Push a frame on the wire
-	WEBRTC_PLUGIN_API void PushFrame (int peer_connection_id, int trackId = 0);
+    // Custom Video Capture Code
+    // Initialize a VideoFrame format.
+    WEBRTC_PLUGIN_API bool InitializeVideoStreamingService (int w, int h, int trackId = 0);
+    // Pointer webrtc frame.
+    WEBRTC_PLUGIN_API const uint8_t* MutableDataY (int trackId = 0);
+    WEBRTC_PLUGIN_API unsigned int StrideY (int trackId = 0);
+    WEBRTC_PLUGIN_API const uint8_t* MutableDataU (int trackId = 0);
+    WEBRTC_PLUGIN_API unsigned int StrideU (int trackId = 0);
+    WEBRTC_PLUGIN_API const uint8_t*  MutableDataV (int trackId = 0);
+    WEBRTC_PLUGIN_API unsigned int StrideV (int trackId = 0);
+    // Push a frame on the wire
+    WEBRTC_PLUGIN_API void PushFrame (int peer_connection_id, int trackId = 0);
 
-	/*enum LoggingSeverity {
-	  LS_SENSITIVE,
-	  LS_VERBOSE,
-	  LS_INFO,
-	  LS_WARNING,
-	  LS_ERROR,
-	  LS_NONE,
-	  INFO = LS_INFO,
-	  WARNING = LS_WARNING,
-	  LERROR = LS_ERROR
-	};*/
-	// Logging, -1 to stop logging
-	WEBRTC_PLUGIN_API void EnableLogging (int log_level);
+    /*enum LoggingSeverity {
+      LS_SENSITIVE,
+      LS_VERBOSE,
+      LS_INFO,
+      LS_WARNING,
+      LS_ERROR,
+      LS_NONE,
+      INFO = LS_INFO,
+      WARNING = LS_WARNING,
+      LERROR = LS_ERROR
+    };*/
+    // Logging, -1 to stop logging
+    WEBRTC_PLUGIN_API void EnableLogging (int log_level);
 }
 
 #endif  // EXAMPLES_UNITYPLUGIN_UNITY_PLUGIN_APIS_H_
