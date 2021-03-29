@@ -93,8 +93,8 @@ public:
 	}
 
 private:
-	rtc::scoped_refptr<webrtc::I420Buffer> _i420Buffer;
-	std::unique_ptr<webrtc::VideoFrame> _frame;
+    rtc::scoped_refptr<webrtc::I420Buffer> _i420Buffer;
+    std::unique_ptr<webrtc::VideoFrame> _frame;
 };
 
  class CustomVideoCapturer : public rtc::AdaptedVideoTrackSource 
@@ -105,17 +105,17 @@ private:
 
     bool is_screencast () const override {return false;}
     void AddRef() const override {rtc::AtomicOps::Increment(&ref_count_);}
-    rtc::RefCountReleaseStatus Release() const override {
-   const int count = rtc::AtomicOps::Decrement(&ref_count_);
-   if (count == 0) {
-     return rtc::RefCountReleaseStatus::kDroppedLastRef;
-   }
-   return rtc::RefCountReleaseStatus::kOtherRefsRemained;
- }
+        rtc::RefCountReleaseStatus Release() const override {
+        const int count = rtc::AtomicOps::Decrement(&ref_count_);
+        if (count == 0) {
+           return rtc::RefCountReleaseStatus::kDroppedLastRef;
+        }
+        return rtc::RefCountReleaseStatus::kOtherRefsRemained;
+    }
     SourceState state() const override {return kLive;}
     bool remote() const override {return false;}
     absl::optional<bool> needs_denoising() const override {return false;}
-	//Push customframe on wire
+    //Push customframe on wire
     void PushFrame (I420VideoFrame* frame, int w, int h) { OnFrame (*(frame->GetImpl ()));}
 
  private:
