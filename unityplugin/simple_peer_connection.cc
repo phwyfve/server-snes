@@ -428,11 +428,11 @@ void SimplePeerConnection::AddStreams(bool audio_only) {
   rtc::scoped_refptr<webrtc::MediaStreamInterface> stream =
       g_peer_connection_factory->CreateLocalMediaStream(kStreamId);
 
-  rtc::scoped_refptr<webrtc::AudioTrackInterface> audio_track(
-      g_peer_connection_factory->CreateAudioTrack(
-          kAudioLabel, g_peer_connection_factory->CreateAudioSource(
-                           cricket::AudioOptions())));
-  std::string id = audio_track->id();
+  cricket::AudioOptions audio_options;
+	customAudioSource = CustomLocalAudioSource::Create(kAudioLabel, audio_options);
+	rtc::scoped_refptr<webrtc::AudioTrackInterface> audio_track (
+		g_peer_connection_factory->CreateAudioTrack (
+		kAudioLabel, rtc::scoped_refptr<webrtc::LocalAudioSource> (customAudioSource)));
   stream->AddTrack(audio_track);
 
   if (!audio_only) {
@@ -609,6 +609,16 @@ void SimplePeerConnection::PushFrame (I420VideoFrame* frame, int trackId)
 	  // 2) Send frame on the wire
 	  customVideoCapturer->PushFrame (frame, frame->w (), frame->h ());
 	}
+}
+
+void SimplePeerConnection::PushAudioSample (short* data, int nbFrames, int samplingFreqHz, int nChannels) {
+  int numberSamplesFor10ms = samplingFreqHz / 100; // eg.  80 for 8KHz and 160 for 16kHz
+      assert(nSamples % NumberSamplesFor10ms == 0);
+  customAudioSource->OnData(&data[numberSamplesFor10ms * nChannels],
+    sizeof(data[0]) * 8 * nChannels,  // BitsPerSample
+    samplingFreqHz,  // SampleRate
+    nChannels,
+    numberSamplesFor10ms);   // NumFrames
 }
 
 void SimplePeerConnection::RegisterOnLocalSdpWithIceReadytoSend (LOCALSDPREADYTOSEND_CALLBACK callback)

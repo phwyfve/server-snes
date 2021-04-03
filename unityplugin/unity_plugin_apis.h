@@ -128,6 +128,10 @@ WEBRTC_PLUGIN_API bool RegisterOnLocalSdpWithIceReadytoSend (
     // Push a frame on the wire
     WEBRTC_PLUGIN_API void PushFrame (int peer_connection_id, int trackId = 0);
 
+
+    // Custom Audio Capture Code
+    WEBRTC_PLUGIN_API void PushAudioSample (int peer_connection_id, short* data, int nbFrames, int SamplingFreqHz, int nChannels);
+    
     /*enum LoggingSeverity {
       LS_SENSITIVE,
       LS_VERBOSE,
