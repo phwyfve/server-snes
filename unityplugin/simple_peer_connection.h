@@ -23,7 +23,8 @@
 #include "examples/unityplugin/video_observer.h"
 
 // additional includes
-#include "examples/unityplugin/custom_video_capture.h"
+#include "examples/unityplugin/custom_video_source.h"
+#include "examples/unityplugin/custom_audio_source.h"
 #include "rtc_base/async_invoker.h"
 #include "api/jsep_ice_candidate.h"
 
@@ -70,6 +71,7 @@ class SimplePeerConnection : public webrtc::PeerConnectionObserver,
   // additional public functions
   // Push a frame on the wire
   void PushFrame (I420VideoFrame *frame, int trackId = 0);
+  void PushAudioSample (short* data, int nbFrames, int samplingFreqHz, int nChannels);
   void RegisterOnIceConnectionStateChange (ICECONNECTIONSTATECHANGE_CALLBACK callback);
 
  protected:
@@ -145,8 +147,9 @@ class SimplePeerConnection : public webrtc::PeerConnectionObserver,
   SimplePeerConnection& operator=(const SimplePeerConnection&) = delete;
 
   ///////////////////// additional attributes
-
   CustomVideoCapturer* customVideoCapturer;
+  CustomLocalAudioSource* customAudioSource;
+
   // Candidates to be added to sdp
   std::vector<webrtc::IceCandidateInterface*> savedCandidates;
   // the sdp to be amended (with ice candidates)
