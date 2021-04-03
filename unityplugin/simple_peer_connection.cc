@@ -32,6 +32,9 @@
 #include "sdk/android/src/jni/jni_helpers.h"
 #endif
 
+//additional include for test audio device module
+//#include "modules/audio_device/include/test_audio_device.h"
+
 // Names used for media stream ids.
 const char kAudioLabel[] = "audio_label";
 const char kVideoLabel[] = "video_label";
@@ -127,6 +130,15 @@ bool SimplePeerConnection::InitializePeerConnection(const char** turn_urls,
     g_signaling_thread = rtc::Thread::CreateWithSocketServer();
     g_signaling_thread->Start();
 
+    // TODO Disable microphone capture by default: this custom adm needs a parameter that cannot be created for now and will cause a nullref 
+    // auto capturer = webrtc::TestAudioDeviceModule::CreatePulsedNoiseCapturer(256, 48000);
+    // auto renderer = webrtc::TestAudioDeviceModule::CreateDiscardRenderer(48000);
+    // rtc::scoped_refptr<webrtc::AudioDeviceModule> adm = webrtc::TestAudioDeviceModule::Create(
+    //   nullptr,
+    //    std::move(capturer), 
+    //    std::move(renderer));
+    // adm->Init();
+    
     g_peer_connection_factory = webrtc::CreatePeerConnectionFactory(
         g_worker_thread.get(), g_worker_thread.get(), g_signaling_thread.get(),
         nullptr, webrtc::CreateBuiltinAudioEncoderFactory(),
@@ -428,11 +440,18 @@ void SimplePeerConnection::AddStreams(bool audio_only) {
   rtc::scoped_refptr<webrtc::MediaStreamInterface> stream =
       g_peer_connection_factory->CreateLocalMediaStream(kStreamId);
 
-  cricket::AudioOptions audio_options;
-	customAudioSource = CustomLocalAudioSource::Create(kAudioLabel, audio_options);
-	rtc::scoped_refptr<webrtc::AudioTrackInterface> audio_track (
-		g_peer_connection_factory->CreateAudioTrack (
-		kAudioLabel, rtc::scoped_refptr<webrtc::LocalAudioSource> (customAudioSource)));
+  // WIP on CustomLocalAudioSource : Crash with Call Pure Virtual Function error when calling g_peer_connection_factory->CreateAudioTrack
+  // cricket::AudioOptions audio_options;
+	// customAudioSource = CustomLocalAudioSource::Create(kAudioLabel, audio_options);
+  // rtc::scoped_refptr<webrtc::AudioTrackInterface> audio_track (
+	// 	g_peer_connection_factory->CreateAudioTrack (
+	// 	kAudioLabel, rtc::scoped_refptr<webrtc::LocalAudioSource> (customAudioSource)));
+  // stream->AddTrack(audio_track);
+  rtc::scoped_refptr<webrtc::AudioTrackInterface> audio_track(
+      g_peer_connection_factory->CreateAudioTrack(
+          kAudioLabel, g_peer_connection_factory->CreateAudioSource(
+                           cricket::AudioOptions())));
+  std::string id = audio_track->id();
   stream->AddTrack(audio_track);
 
   if (!audio_only) {
