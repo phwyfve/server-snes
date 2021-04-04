@@ -42,18 +42,9 @@ public class PlayerNuberMessage
 }
 
 [Serializable]
-public class MatchDescriptionList
-{
-    public List<MatchDescription> matchList;
-}
-
-[Serializable]
 public class MatchDescription
 {
-    public bool authoritative;
-    public string label;
     public string match_id;
-    public int size;
 }
 
 public class JsonHelper
@@ -246,34 +237,20 @@ public class NetworkDataManager : MonoBehaviour
         // 1) find a match if necessary
         if (match == null)
         {
-            _emuMatch = new EmuMatch();
-            var rpcGetListMatchId = "getListMatchRpc";
-            var rpcListMatchInfo = await _socket.RpcAsync(rpcGetListMatchId);
-            Debug.LogFormat("Match List info: {0}", "{\"Items\":" + rpcListMatchInfo.Payload + "}");
-            MatchDescription[] matchDescriptionList = JsonHelper.FromJson<MatchDescription>("{\"Items\":" + rpcListMatchInfo.Payload + "}");
-            Debug.Log("list match descrption " + JsonUtility.ToJson(matchDescriptionList));
-            Debug.LogFormat("Match List info: {0}", "{\"Items\":" + rpcListMatchInfo.Payload + "}");
-            if (matchDescriptionList == null || matchDescriptionList.Length == 0)
-            {
-                Debug.Log("No match available");
-                Debug.Log("Creating Emu match");
-                var payload = "{\"MathchName\": \"" + _username + "\"}";
-                var rpcCreateMatchId = "create_match_rpc";
-                var rpcMatchInfo = await _socket.RpcAsync(rpcCreateMatchId, payload);
-                rpcListMatchInfo = await _socket.RpcAsync(rpcGetListMatchId);
-                Debug.LogFormat("Match List info: {0}", rpcListMatchInfo.Payload);
-                matchDescriptionList = JsonHelper.FromJson<MatchDescription>("{\"Items\":" + rpcListMatchInfo.Payload + "}");
-                Debug.Log("list match descrption " + JsonUtility.ToJson(matchDescriptionList));
-            }
-            _emuMatch.Description = matchDescriptionList[0];
-            match = _emuMatch;
+                _emuMatch = new EmuMatch();
+                string romName = "sf2";
+                Debug.Log("Joining Emu match for rom: " + romName);
+                var payload = "{\"rom_name\": \"" + romName + "\"}";
+                var matchGetRpc = "match_get";
+                var matchJsonDescription = await _socket.RpcAsync(matchGetRpc, payload);
+                _emuMatch.Description = JsonUtility.FromJson<MatchDescription>(matchJsonDescription.Payload);
+                match = _emuMatch;
         }
         
         // 2) Join match
-        Debug.Log("joining match : " + match.Description.label);
         _currentMatch = await _socket.JoinMatchAsync(match.Description.match_id);
+        Debug.Log("joined match : " + match.Description.match_id);
         UpdatePresences(_currentMatch.Presences);
-
         _emuMatch.Match = _currentMatch;
     }
 
