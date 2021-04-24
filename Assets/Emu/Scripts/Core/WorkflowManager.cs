@@ -6,9 +6,19 @@ using Zenject;
 public class WorkflowManager : MonoBehaviour
 {
 
-    protected IWorkflow currentWorkflow;
+    private IWorkflow currentWorkflow;
 
-    IWorkflow CurrentWorkflow { get { return currentWorkflow; } set { currentWorkflow = value; } }
+    protected IWorkflow CurrentWorkflow { get { return currentWorkflow; } set { currentWorkflow = value; } }
+
+    protected void StartWorkflow(IWorkflow nextWorkflow) 
+    {
+        if(currentWorkflow != null) {
+            Debug.Log($"changeWorkflow from {currentWorkflow.GetType().Name} to {nextWorkflow.GetType().Name}");
+            currentWorkflow.WorkflowDisable();
+        }
+        CurrentWorkflow = nextWorkflow;
+        currentWorkflow.WorkflowEnable();
+    }
 
     // Update is called once per frame
     void Update()

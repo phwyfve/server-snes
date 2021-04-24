@@ -1,8 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Threading;
 using UnityEngine;
 using Zenject;
-using System.Runtime.InteropServices;
 using UnityWebrtc.Marshalling;
 
 namespace Emu
@@ -30,6 +31,10 @@ namespace Emu
         private GCHandle nativeFrameBufferHandle;
         short[] frameBuffer;
 
+        // The worker that will publish the audio frames. Cannot be done from the maint thread, because
+        // audio frames need to be pushed at 100 fps rate, but the unity app is blocked at 30 fps for performance reason.
+        Thread thread = null;
+
         #endregion
 
         public EmuAudioStreamingWorkflow()
@@ -45,6 +50,7 @@ namespace Emu
             {
                 Debug.LogError("InitializeNativeBuffer : Memory Pin/Allocation failed");
             }
+
         }
 
         // Destructor
@@ -59,41 +65,88 @@ namespace Emu
         public void WorkflowEnable()
         {
             EmuLibretroWrapper.Wrapper.AudioRtcBatch.Clear();
+            thread = null;
         }
 
         public void WorkflowDisable()
         {
-            
+            thread.Abort();
         }
 
         public IWorkflow WorkflowUpdate()
         {
-            // wait until enough data is available
-            if (EmuLibretroWrapper.Wrapper.AudioRtcBatch.Count < (numberFramesFor10ms * NbChannels))
-                return null;
-
-            // Update native array
-            for (int i=0; i<numberFramesFor10ms * NbChannels; i++)
-            {
-                frameBuffer[i] = EmuLibretroWrapper.Wrapper.AudioRtcBatch[i];
+            if(thread == null) {
+                AudioThreadWorker worker = new AudioThreadWorker(
+                    NativeArray,
+                    frameBuffer,
+                    SamplingFreqHz,
+                    NbChannels,
+                    numberFramesFor10ms,
+                    peerConnectionManager);
+                thread = new Thread(worker.work);
+                thread.Start();
             }
-
-            // Broadcast the frame to connected clients
-            foreach (NativePeer peer in peerConnectionManager.PeerConnection)
-            {
-                if (peer.IceConnectionState == ConnectionState.CONNECTED)
-                {
-
-                    //NativePeer.NativeMethods.PushAudioSample(peer.PeerId,
-                    //    NativeArray, numberFramesFor10ms, SamplingFreqHz, NbChannels);
-                }
-            }
-
-            // remove data from the beginning
-            EmuLibretroWrapper.Wrapper.AudioRtcBatch.RemoveRange(0, numberFramesFor10ms * NbChannels);
-
             return null;
         }
+
+#region InnerClasses
+        [System.Serializable]
+        public class AudioThreadWorker
+        {
+            private IntPtr NativeArray { get; set; }
+            short[] FrameBuffer  { get; set; }
+            private int SamplingFreqHz { get; set; }
+            private int NbChannels { get; set; }
+            private int NumberFramesFor10ms { get; set; }
+            private PeerConnectionManager PeerConnectionManager { get; set; }
+
+            public AudioThreadWorker(
+                IntPtr nativeArray,
+                short[] frameBuffer,
+                int samplingFreqHz,
+                int nbChannels,
+                int numberFramesFor10ms,
+                PeerConnectionManager peerConnectionManager) {
+                    NativeArray = nativeArray;
+                    FrameBuffer = frameBuffer;
+                    SamplingFreqHz = samplingFreqHz;
+                    NbChannels = nbChannels;
+                    NumberFramesFor10ms = numberFramesFor10ms;
+                    PeerConnectionManager = peerConnectionManager;
+            }
+
+            public void work()
+            {
+                while(true) 
+                {
+                    // wait until enough data is available
+                    if (EmuLibretroWrapper.Wrapper.AudioRtcBatch.Count < (NumberFramesFor10ms * NbChannels)) {
+                        Thread.Sleep(5);
+                        continue;
+                    }
+
+                    // Update native array
+                    for (int i=0; i<NumberFramesFor10ms * NbChannels; i++)
+                    {
+                        FrameBuffer[i] = EmuLibretroWrapper.Wrapper.AudioRtcBatch[i];
+                    }
+
+                    // Broadcast the frame to connected clients
+                    foreach (NativePeer peer in PeerConnectionManager.PeerConnection)
+                    {
+                        if (peer.IceConnectionState == ConnectionState.CONNECTED)
+                        {
+                            NativePeer.NativeMethods.PushAudioSample(peer.PeerId,
+                                NativeArray, NumberFramesFor10ms, SamplingFreqHz, NbChannels);
+                        }
+                    }
+
+                    // remove data from the beginning
+                    EmuLibretroWrapper.Wrapper.AudioRtcBatch.RemoveRange(0, NumberFramesFor10ms * NbChannels); 
+                }
+            }
+        }
+#endregion
 
     }
 

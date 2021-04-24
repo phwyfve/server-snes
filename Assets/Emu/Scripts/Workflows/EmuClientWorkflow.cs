@@ -11,7 +11,7 @@ public class EmuClientWorkflow : WorkflowManager
     // Start is called before the first frame update
     void Start()
     {
-        currentWorkflow = menuWorkflow;
+        CurrentWorkflow = menuWorkflow;
     }
 
 }

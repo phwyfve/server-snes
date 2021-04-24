@@ -148,7 +148,7 @@ class SimplePeerConnection : public webrtc::PeerConnectionObserver,
 
   ///////////////////// additional attributes
   CustomVideoCapturer* customVideoCapturer;
-  CustomLocalAudioSource* customAudioSource;
+  rtc::scoped_refptr<CustomLocalAudioSource> customAudioSource;
 
   // Candidates to be added to sdp
   std::vector<webrtc::IceCandidateInterface*> savedCandidates;

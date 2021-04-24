@@ -19,7 +19,7 @@ public:
 
     const cricket::AudioOptions options() const override { return m_Options; }
 
-    void AddSink(webrtc::AudioTrackSinkInterface* sink) override 
+    void AddSink(webrtc::AudioTrackSinkInterface* sink) override
     {
         m_pAudioTrackSinkInterface = sink;
     }
@@ -35,11 +35,13 @@ public:
             m_pAudioTrackSinkInterface->OnData(pAudioData, nBitPerSample, nSampleRate, nNumChannels, nNumFrames);
         }
     }
+
 protected:
-    
+
     CustomLocalAudioSource(const std::string& sTrackName, const cricket::AudioOptions& audio_options) : m_sTrackName(sTrackName), m_Options(audio_options), m_pAudioTrackSinkInterface(0)
     {
     }
+
     ~CustomLocalAudioSource() override {}
 
 private:
