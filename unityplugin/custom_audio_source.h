@@ -32,7 +32,8 @@ public:
     {
         if (m_pAudioTrackSinkInterface)
         {
-            m_pAudioTrackSinkInterface->OnData(pAudioData, nBitPerSample, nSampleRate, nNumChannels, nNumFrames);
+            m_pAudioTrackSinkInterface->OnData(pAudioData, nBitPerSample, nSampleRate, nNumChannels, nNumFrames, 
+                                               webrtc::Clock::GetRealTimeClock ()->CurrentNtpInMilliseconds ());
         }
     }
 
