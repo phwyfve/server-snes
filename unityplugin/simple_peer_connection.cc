@@ -117,7 +117,7 @@ class DummySetSessionDescriptionObserver
 };
 
 // Custom audio capture, base on TestAudioDeviceModule
-static std::unique_ptr<webrtc::TestAudioDeviceModule::PulsedNoiseCapturer> _audioCapturer;
+static std::unique_ptr<webrtc::TestAudioDeviceModule::Capturer> _audioCapturer;
 static std::unique_ptr<webrtc::TestAudioDeviceModule::Renderer> _audioRenderer;
 static std::unique_ptr<webrtc::TaskQueueFactory> _taskQueueFactory;
 
@@ -139,7 +139,8 @@ bool SimplePeerConnection::InitializePeerConnection(const char** turn_urls,
     g_signaling_thread = rtc::Thread::CreateWithSocketServer();
     g_signaling_thread->Start();
 
-    _audioCapturer =  webrtc::TestAudioDeviceModule::CreatePulsedNoiseCapturer(32000, 32000, 2);
+    //_audioCapturer =  webrtc::TestAudioDeviceModule::CreatePulsedNoiseCapturer(32000, 32000, 2);
+    _audioCapturer =  webrtc::TestAudioDeviceModule::CreateWavFileReader("/home/admin/_EmuServer/drum-loop.wav", true);
     _audioRenderer = webrtc::TestAudioDeviceModule::CreateDiscardRenderer(48000);
     _taskQueueFactory = webrtc::CreateDefaultTaskQueueFactory();
 
@@ -662,7 +663,15 @@ void SimplePeerConnection::PushFrame (I420VideoFrame* frame, int trackId)
 	}
 }
 
+static short* _emuAudioData = nullptr;
+
 void SimplePeerConnection::PushAudioSample (short* data, int nbFrames, int samplingFreqHz, int nChannels) {
+
+if(_emuAudioData == nullptr) {
+    _emuAudioData = new short[nbFrames*nChannels];
+}
+std::copy(data, data + nbFrames*2, _emuAudioData);
+
 /* performance issue and slow motion audio
   customAudioSource->OnData(data,
     16 * nChannels,  // 16 bits per channel
