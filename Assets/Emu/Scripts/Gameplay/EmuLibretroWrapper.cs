@@ -142,7 +142,6 @@ namespace Emu {
         }
 
         public class Wrapper {
-            public const int AudioBatchSize = 4096;
             public static List<float> AudioBatch = new List<float>(65536);
             public static List<short> AudioRtcBatch = new List<short>(65536);
             public static int BatchPosition;
@@ -162,7 +161,6 @@ namespace Emu {
             //Prevent GC on delegates as long as the wrapper is running
             private Libretro.RetroEnvironmentDelegate _environment;
             private Libretro.RetroVideoRefreshDelegate _videoRefresh;
-            private Libretro.RetroAudioSampleDelegate _audioSample;
             private Libretro.RetroAudioSampleBatchDelegate _audioSampleBatch;
             private Libretro.RetroInputPollDelegate _inputPoll;
             private Libretro.RetroInputStateDelegate _inputState;
@@ -191,7 +189,6 @@ namespace Emu {
 
                 _environment = RetroEnvironment;
                 _videoRefresh = RetroVideoRefresh;
-                _audioSample = RetroAudioSample;
                 _audioSampleBatch = RetroAudioSampleBatch;
                 _inputPoll = RetroInputPoll;
                 _inputState = RetroInputState;
@@ -200,12 +197,12 @@ namespace Emu {
 
                 Libretro.RetroSetEnvironment(_environment);
                 Libretro.RetroSetVideoRefresh(_videoRefresh);
-                Libretro.RetroSetAudioSample(_audioSample);
                 Libretro.RetroSetAudioSampleBatch(_audioSampleBatch);
                 Libretro.RetroSetInputPoll(_inputPoll);
                 Libretro.RetroSetInputState(_inputState);
 
                 Libretro.RetroInit();
+                
             }
 
             public bool Update() {
@@ -344,23 +341,8 @@ namespace Emu {
             private void RetroAudioSample(short left, short right) {
                 // Unused.
             }
-        
+
             private unsafe void RetroAudioSampleBatch(short* data, uint frames) {
-                //for (int i = 0; i < (int) frames; i++) {
-                //    short chunk = Marshal.ReadInt16((IntPtr) data);
-                //    data += sizeof (short); // Set pointer to next chunk.
-                //    float value = chunk / 32768f; // Divide by Int16 max to get correct float value.
-                //    value = Mathf.Clamp(value, -1.0f, 1.0f); // Unity's audio only takes values between -1 and 1.
-
-                //    AudioBatch[BatchPosition] = value;
-                //    BatchPosition++;
-
-                //    // When the batch is filled send it to the speakers.
-                //    if (BatchPosition >= AudioBatchSize - 1) {
-                //        _speaker.UpdateAudio(AudioBatch);
-                //        BatchPosition = 0;
-                //    }
-                //}
                 for (int i = 0; i < frames * 2; ++i) {
 
                     if(peerConnectionManagerInstance.HasActiveConnection)
@@ -371,9 +353,11 @@ namespace Emu {
                     {
                         AudioRtcBatch.Clear();
                     }
+#if UNITY_EDITOR
                     float value = data[i] * 0.000030517578125f; /* -32768..32767 to -1..0.999969482421875 */
                     value = Mathf.Clamp(value, -1.0f, 1.0f); // Unity's audio only takes values between -1 and 1.
                     AudioBatch.Add(value);
+#endif
                 }
             }
 
@@ -637,7 +621,7 @@ namespace Emu {
                 RetroGetSystemAVInfo = dllHandler.GetMethod<RetroGetSystemAVInfoDelegate>("retro_get_system_av_info");
                 RetroLoadGame = dllHandler.GetMethod<RetroLoadGameDelegate>("retro_load_game");
                 RetroSetVideoRefresh = dllHandler.GetMethod<RetroSetVideoRefreshDelegate>("retro_set_video_refresh");
-                RetroSetAudioSample = dllHandler.GetMethod<RetroSetAudioSampleDelegate>("retro_set_audio_sample");
+                //RetroSetAudioSample = dllHandler.GetMethod<RetroSetAudioSampleDelegate>("retro_set_audio_sample");
                 RetroSetAudioSampleBatch = dllHandler.GetMethod<RetroSetAudioSampleBatchDelegate>("retro_set_audio_sample_batch");
                 RetroSetInputPoll = dllHandler.GetMethod<RetroSetInputPollDelegate>("retro_set_input_poll");
                 RetroSetInputState = dllHandler.GetMethod<RetroSetInputStateDelegate>("retro_set_input_state");

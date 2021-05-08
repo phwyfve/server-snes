@@ -34,7 +34,7 @@ public class ServerGameWorkflow : WorkflowManager, IWorkflow
 
     public void Start()
     {
-        currentWorkflow = this;
+        StartWorkflow(this);
     }
 
     public void WorkflowEnable()
@@ -46,6 +46,7 @@ public class ServerGameWorkflow : WorkflowManager, IWorkflow
             videoSource.Frame.FrameId = 0;
         }
         peerConnectionManager.WorkflowEnable();
+        audioStreaming.WorkflowEnable();
         state = ServerGameState.New;
     }
 
@@ -58,6 +59,7 @@ public class ServerGameWorkflow : WorkflowManager, IWorkflow
             videoSource.Frame.FrameId = 0;
         }
         peerConnectionManager.WorkflowDisable();
+        audioStreaming.WorkflowDisable();
         videoSource.StopVideoSource();
         state = ServerGameState.Closed;
     }
@@ -119,7 +121,7 @@ public class ServerGameWorkflow : WorkflowManager, IWorkflow
             audioStreaming.WorkflowUpdate();
 
         }
-
+        
         if(IdleTimeout()) {
             #if UNITY_EDITOR
                 UnityEditor.EditorApplication.isPlaying = false;

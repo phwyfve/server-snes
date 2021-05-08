@@ -32,8 +32,9 @@
 #include "sdk/android/src/jni/jni_helpers.h"
 #endif
 
-//additional include for test audio device module
-//#include "modules/audio_device/include/test_audio_device.h"
+//additional include for custom audio device module
+#include "examples/unityplugin/custom_audio_device_manager.h"
+#include "api/task_queue/default_task_queue_factory.h"
 
 // Names used for media stream ids.
 const char kAudioLabel[] = "audio_label";
@@ -115,7 +116,16 @@ class DummySetSessionDescriptionObserver
   ~DummySetSessionDescriptionObserver() {}
 };
 
+// Custom audio capture, base on CustomAudioDeviceModule
+static std::unique_ptr<emu::CustomAudioDeviceModule::Capturer> _audioCapturer;
+static std::unique_ptr<emu::CustomAudioDeviceModule::Renderer> _audioRenderer;
+static std::unique_ptr<webrtc::TaskQueueFactory> _taskQueueFactory;
+static rtc::scoped_refptr<webrtc::AudioDeviceModule> _adm;
+
 }  // namespace
+
+
+
 
 bool SimplePeerConnection::InitializePeerConnection(const char** turn_urls,
                                                     const int no_of_urls,
@@ -130,18 +140,26 @@ bool SimplePeerConnection::InitializePeerConnection(const char** turn_urls,
     g_signaling_thread = rtc::Thread::CreateWithSocketServer();
     g_signaling_thread->Start();
 
-    // TODO Disable microphone capture by default: this custom adm needs a parameter that cannot be created for now and will cause a nullref 
-    // auto capturer = webrtc::TestAudioDeviceModule::CreatePulsedNoiseCapturer(256, 48000);
-    // auto renderer = webrtc::TestAudioDeviceModule::CreateDiscardRenderer(48000);
-    // rtc::scoped_refptr<webrtc::AudioDeviceModule> adm = webrtc::TestAudioDeviceModule::Create(
-    //   nullptr,
-    //    std::move(capturer), 
-    //    std::move(renderer));
-    // adm->Init();
-    
+    //_audioCapturer =  webrtc::TestAudioDeviceModule::CreatePulsedNoiseCapturer(32000, 32000, 2);
+    //_audioCapturer =  emu::CustomAudioDeviceModule::CreateWavFileReader("/home/admin/_EmuServer/drum-loop.wav", true);
+    _audioCapturer = nullptr;
+    _audioRenderer = emu::CustomAudioDeviceModule::CreateDiscardRenderer(48000);
+    _taskQueueFactory = webrtc::CreateDefaultTaskQueueFactory();
+
+    _adm = g_worker_thread->Invoke<rtc::scoped_refptr<webrtc::AudioDeviceModule>>(RTC_FROM_HERE,
+      []()
+      {
+        rtc::scoped_refptr<webrtc::AudioDeviceModule> adm = emu::CustomAudioDeviceModule::Create(
+        _taskQueueFactory.get(),
+        std::move(_audioCapturer),
+        std::move(_audioRenderer));
+        return adm;
+      });
+    _adm->Init();
+
     g_peer_connection_factory = webrtc::CreatePeerConnectionFactory(
         g_worker_thread.get(), g_worker_thread.get(), g_signaling_thread.get(),
-        nullptr, webrtc::CreateBuiltinAudioEncoderFactory(),
+        _adm, webrtc::CreateBuiltinAudioEncoderFactory(),
         webrtc::CreateBuiltinAudioDecoderFactory(),
         std::unique_ptr<webrtc::VideoEncoderFactory>(
             new webrtc::MultiplexEncoderFactory(
@@ -440,20 +458,35 @@ void SimplePeerConnection::AddStreams(bool audio_only) {
   rtc::scoped_refptr<webrtc::MediaStreamInterface> stream =
       g_peer_connection_factory->CreateLocalMediaStream(kStreamId);
 
-  // WIP on CustomLocalAudioSource : Crash with Call Pure Virtual Function error when calling g_peer_connection_factory->CreateAudioTrack
-  // cricket::AudioOptions audio_options;
-	// customAudioSource = CustomLocalAudioSource::Create(kAudioLabel, audio_options);
-  // rtc::scoped_refptr<webrtc::AudioTrackInterface> audio_track (
-	// 	g_peer_connection_factory->CreateAudioTrack (
-	// 	kAudioLabel, rtc::scoped_refptr<webrtc::LocalAudioSource> (customAudioSource)));
-  // stream->AddTrack(audio_track);
-  rtc::scoped_refptr<webrtc::AudioTrackInterface> audio_track(
+/*  cricket::AudioOptions audio_options;
+  audio_options.echo_cancellation = absl::optional<bool>(false);
+  audio_options.auto_gain_control = absl::optional<bool>(false);
+  audio_options.noise_suppression = absl::optional<bool>(false);
+  audio_options.highpass_filter = absl::optional<bool>(false);
+  audio_options.stereo_swapping = absl::optional<bool>(false);
+  audio_options.typing_detection = absl::optional<bool>(false);
+//  audio_options.recording_sample_rate = absl::optional<unsigned int>(32040);
+//  audio_options.playout_sample_rate = absl::optional<unsigned int>(32040);
+//  audio_options.aecm_generate_comfort_noise = absl::optional<bool>(false);
+//  audio_options.experimental_agc = absl::optional<bool>(false);
+//  audio_options.extended_filter_aec = absl::optional<bool>(false);
+//  audio_options.delay_agnostic_aec = absl::optional<bool>(false);
+  audio_options.experimental_ns = absl::optional<bool>(false);
+//  audio_options.intelligibility_enhancer = absl::optional<bool>(false);
+//  audio_options.level_control = absl::optional<bool>(false);
+  audio_options.residual_echo_detector = absl::optional<bool>(false);
+  audio_options.audio_network_adaptor = absl::optional<bool>(true);
+  customAudioSource = CustomLocalAudioSource::Create(kAudioLabel, audio_options);
+  rtc::scoped_refptr<webrtc::AudioTrackInterface> audio_track (
+	  g_peer_connection_factory->CreateAudioTrack (
+	  kAudioLabel, customAudioSource));
+*/
+rtc::scoped_refptr<webrtc::AudioTrackInterface> audio_track(
       g_peer_connection_factory->CreateAudioTrack(
           kAudioLabel, g_peer_connection_factory->CreateAudioSource(
                            cricket::AudioOptions())));
-  std::string id = audio_track->id();
   stream->AddTrack(audio_track);
-
+  
   if (!audio_only) {
   
     customVideoCapturer = new CustomVideoCapturer ();
@@ -631,13 +664,10 @@ void SimplePeerConnection::PushFrame (I420VideoFrame* frame, int trackId)
 }
 
 void SimplePeerConnection::PushAudioSample (short* data, int nbFrames, int samplingFreqHz, int nChannels) {
-  int numberSamplesFor10ms = samplingFreqHz / 100; // eg.  80 for 8KHz and 160 for 16kHz
-      assert(nSamples % NumberSamplesFor10ms == 0);
-  customAudioSource->OnData(&data[numberSamplesFor10ms * nChannels],
-    sizeof(data[0]) * 8 * nChannels,  // BitsPerSample
-    samplingFreqHz,  // SampleRate
-    nChannels,
-    numberSamplesFor10ms);   // NumFrames
+  // TODO actually webrtc crash when playing a sample different than 44100Hz. snes sample is 32000Hz so the audio will not be pushed :(
+  if(samplingFreqHz == 44100) {
+    ((emu::CustomAudioDeviceModule*)_adm.get())->PushAudioSample (data, nbFrames, samplingFreqHz, nChannels); 
+  }
 }
 
 void SimplePeerConnection::RegisterOnLocalSdpWithIceReadytoSend (LOCALSDPREADYTOSEND_CALLBACK callback)
