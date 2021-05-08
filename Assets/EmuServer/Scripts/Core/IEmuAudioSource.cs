@@ -23,8 +23,12 @@ namespace Emu
         [Inject]
         PeerConnectionManager peerConnectionManager;
 
+        [Inject]
+        EmuConfig emuConfig;
+
         public IntPtr NativeArray { get; private set; } = IntPtr.Zero;
-        public int SamplingFreqHz { get; private set; } = 32040;
+        public int SamplingFreqHz { get; private set; } = 32000;
+        // public int SamplingFreqHz { get; private set; } = 22050;
         public int NbChannels { get; private set; } = 2;
 
         private int numberFramesFor10ms;
@@ -39,18 +43,6 @@ namespace Emu
 
         public EmuAudioStreamingWorkflow()
         {
-            numberFramesFor10ms = SamplingFreqHz / 100; // eg.  80 for 8KHz and 160 for 16kHz
-            frameBuffer = new short[numberFramesFor10ms * NbChannels];
-            nativeFrameBufferHandle = GCHandle.Alloc(frameBuffer, GCHandleType.Pinned);
-            if (nativeFrameBufferHandle.IsAllocated && nativeFrameBufferHandle.AddrOfPinnedObject() != IntPtr.Zero)
-            {
-                NativeArray = nativeFrameBufferHandle.AddrOfPinnedObject();
-            }
-            else
-            {
-                Debug.LogError("InitializeNativeBuffer : Memory Pin/Allocation failed");
-            }
-
         }
 
         // Destructor
@@ -65,6 +57,18 @@ namespace Emu
         public void WorkflowEnable()
         {
             EmuLibretroWrapper.Wrapper.AudioRtcBatch.Clear();
+            SamplingFreqHz = emuConfig.fuckAudio;
+            numberFramesFor10ms = SamplingFreqHz / 100;
+            frameBuffer = new short[numberFramesFor10ms * NbChannels];
+            nativeFrameBufferHandle = GCHandle.Alloc(frameBuffer, GCHandleType.Pinned);
+            if (nativeFrameBufferHandle.IsAllocated && nativeFrameBufferHandle.AddrOfPinnedObject() != IntPtr.Zero)
+            {
+                NativeArray = nativeFrameBufferHandle.AddrOfPinnedObject();
+            }
+            else
+            {
+                Debug.LogError("InitializeNativeBuffer : Memory Pin/Allocation failed");
+            }
             thread = null;
         }
 
@@ -76,6 +80,7 @@ namespace Emu
         public IWorkflow WorkflowUpdate()
         {
             if(thread == null) {
+                EmuLibretroWrapper.Wrapper.AudioRtcBatch.Clear();
                 AudioThreadWorker worker = new AudioThreadWorker(
                     NativeArray,
                     frameBuffer,
@@ -136,8 +141,8 @@ namespace Emu
                     {
                         if (peer.IceConnectionState == ConnectionState.CONNECTED)
                         {
-                            NativePeer.NativeMethods.PushAudioSample(peer.PeerId,
-                                NativeArray, NumberFramesFor10ms, SamplingFreqHz, NbChannels);
+                            //NativePeer.NativeMethods.PushAudioSample(peer.PeerId,
+                            //    NativeArray, NumberFramesFor10ms, SamplingFreqHz, NbChannels);
                         }
                     }
 
@@ -145,6 +150,7 @@ namespace Emu
                     EmuLibretroWrapper.Wrapper.AudioRtcBatch.RemoveRange(0, NumberFramesFor10ms * NbChannels); 
                 }
             }
+
         }
 #endregion
 

@@ -24,7 +24,6 @@
 
 // additional includes
 #include "examples/unityplugin/custom_video_source.h"
-#include "examples/unityplugin/custom_audio_source.h"
 #include "rtc_base/async_invoker.h"
 #include "api/jsep_ice_candidate.h"
 
@@ -148,7 +147,6 @@ class SimplePeerConnection : public webrtc::PeerConnectionObserver,
 
   ///////////////////// additional attributes
   CustomVideoCapturer* customVideoCapturer;
-  rtc::scoped_refptr<CustomLocalAudioSource> customAudioSource;
 
   // Candidates to be added to sdp
   std::vector<webrtc::IceCandidateInterface*> savedCandidates;

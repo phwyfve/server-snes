@@ -32,8 +32,8 @@
 #include "sdk/android/src/jni/jni_helpers.h"
 #endif
 
-//additional include for test audio device module
-#include "modules/audio_device/include/test_audio_device.h"
+//additional include for custom audio device module
+#include "examples/unityplugin/custom_audio_device_manager.h"
 #include "api/task_queue/default_task_queue_factory.h"
 
 // Names used for media stream ids.
@@ -116,10 +116,11 @@ class DummySetSessionDescriptionObserver
   ~DummySetSessionDescriptionObserver() {}
 };
 
-// Custom audio capture, base on TestAudioDeviceModule
-static std::unique_ptr<webrtc::TestAudioDeviceModule::Capturer> _audioCapturer;
-static std::unique_ptr<webrtc::TestAudioDeviceModule::Renderer> _audioRenderer;
+// Custom audio capture, base on CustomAudioDeviceModule
+static std::unique_ptr<emu::CustomAudioDeviceModule::Capturer> _audioCapturer;
+static std::unique_ptr<emu::CustomAudioDeviceModule::Renderer> _audioRenderer;
 static std::unique_ptr<webrtc::TaskQueueFactory> _taskQueueFactory;
+static rtc::scoped_refptr<webrtc::AudioDeviceModule> _adm;
 
 }  // namespace
 
@@ -140,26 +141,25 @@ bool SimplePeerConnection::InitializePeerConnection(const char** turn_urls,
     g_signaling_thread->Start();
 
     //_audioCapturer =  webrtc::TestAudioDeviceModule::CreatePulsedNoiseCapturer(32000, 32000, 2);
-    _audioCapturer =  webrtc::TestAudioDeviceModule::CreateWavFileReader("/home/admin/_EmuServer/drum-loop.wav", true);
-    _audioRenderer = webrtc::TestAudioDeviceModule::CreateDiscardRenderer(48000);
+    //_audioCapturer =  emu::CustomAudioDeviceModule::CreateWavFileReader("/home/admin/_EmuServer/drum-loop.wav", true);
+    _audioCapturer = nullptr;
+    _audioRenderer = emu::CustomAudioDeviceModule::CreateDiscardRenderer(48000);
     _taskQueueFactory = webrtc::CreateDefaultTaskQueueFactory();
 
-    // Disable microphone capture by default
-    // TODO adapt CreatePulsedNoiseCapturer in order to stream some real audio source 
-    auto adm = g_worker_thread->Invoke<rtc::scoped_refptr<webrtc::AudioDeviceModule>>(RTC_FROM_HERE,
+    _adm = g_worker_thread->Invoke<rtc::scoped_refptr<webrtc::AudioDeviceModule>>(RTC_FROM_HERE,
       []()
       {
-        rtc::scoped_refptr<webrtc::AudioDeviceModule> adm = webrtc::TestAudioDeviceModule::Create(
+        rtc::scoped_refptr<webrtc::AudioDeviceModule> adm = emu::CustomAudioDeviceModule::Create(
         _taskQueueFactory.get(),
         std::move(_audioCapturer),
         std::move(_audioRenderer));
         return adm;
       });
-    adm->Init();
+    _adm->Init();
 
     g_peer_connection_factory = webrtc::CreatePeerConnectionFactory(
         g_worker_thread.get(), g_worker_thread.get(), g_signaling_thread.get(),
-        adm, webrtc::CreateBuiltinAudioEncoderFactory(),
+        _adm, webrtc::CreateBuiltinAudioEncoderFactory(),
         webrtc::CreateBuiltinAudioDecoderFactory(),
         std::unique_ptr<webrtc::VideoEncoderFactory>(
             new webrtc::MultiplexEncoderFactory(
@@ -663,22 +663,11 @@ void SimplePeerConnection::PushFrame (I420VideoFrame* frame, int trackId)
 	}
 }
 
-static short* _emuAudioData = nullptr;
-
 void SimplePeerConnection::PushAudioSample (short* data, int nbFrames, int samplingFreqHz, int nChannels) {
-
-if(_emuAudioData == nullptr) {
-    _emuAudioData = new short[nbFrames*nChannels];
-}
-std::copy(data, data + nbFrames*2, _emuAudioData);
-
-/* performance issue and slow motion audio
-  customAudioSource->OnData(data,
-    16 * nChannels,  // 16 bits per channel
-    samplingFreqHz,  // SampleRate
-    nChannels,
-    nbFrames);
-*/
+  // TODO actually webrtc crash when playing a sample different than 44100Hz. snes sample is 32000Hz so the audio will not be pushed :(
+  if(samplingFreqHz == 44100) {
+    ((emu::CustomAudioDeviceModule*)_adm.get())->PushAudioSample (data, nbFrames, samplingFreqHz, nChannels); 
+  }
 }
 
 void SimplePeerConnection::RegisterOnLocalSdpWithIceReadytoSend (LOCALSDPREADYTOSEND_CALLBACK callback)
