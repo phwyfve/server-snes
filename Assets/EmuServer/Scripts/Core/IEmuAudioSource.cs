@@ -57,7 +57,6 @@ namespace Emu
         public void WorkflowEnable()
         {
             EmuLibretroWrapper.Wrapper.AudioRtcBatch.Clear();
-            SamplingFreqHz = emuConfig.fuckAudio;
             numberFramesFor10ms = SamplingFreqHz / 100;
             frameBuffer = new short[numberFramesFor10ms * NbChannels];
             nativeFrameBufferHandle = GCHandle.Alloc(frameBuffer, GCHandleType.Pinned);
