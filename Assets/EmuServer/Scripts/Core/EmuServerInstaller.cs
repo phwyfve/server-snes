@@ -13,6 +13,7 @@ public class EmuServerInstaller : MonoInstaller
     public override void InstallBindings()
     {
         Container.Bind<EmuConfig>().FromIFactory(x => x.To<EmuConfigFactory>().AsSingle());
+        Container.Bind<CommandLineArguments>().AsSingle().NonLazy();
         Container.Bind<NetworkDataManager>().To<ServerNetworkDataManager>().FromNewComponentOnNewGameObject().WithGameObjectName("NetworkDataManager").AsSingle().NonLazy();
         Container.Bind<PeerConnectionManager>().FromNewComponentOnNewGameObject().WithGameObjectName("PeerConnectionManager").AsSingle().NonLazy();
         Container.Bind<EmuGameManager>().FromComponentInNewPrefab(gamePrefab).WithGameObjectName("Game").AsSingle().NonLazy();

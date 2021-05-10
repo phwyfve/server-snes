@@ -2,10 +2,14 @@
 using System.Linq;
 using UnityEngine;
 using Zenject;
-using Emu;
 using System.Collections.Generic;
+using System.Net.Http;
+using System.Text;
 using UnityWebrtc.Marshalling;
+using System.Diagnostics;
 
+namespace Emu {
+    
 public class ServerGameWorkflow : WorkflowManager, IWorkflow
 {
 
@@ -26,6 +30,9 @@ public class ServerGameWorkflow : WorkflowManager, IWorkflow
 
     [Inject]
     private EmuAudioStreamingWorkflow audioStreaming;
+
+    [Inject]
+    private CommandLineArguments commandLine;
 
     public void Awake()
     {
@@ -73,7 +80,7 @@ public class ServerGameWorkflow : WorkflowManager, IWorkflow
         {
             if(networkDataManager.ConnectionState == ConnectionState.CONNECTED)
             {
-                Debug.Log("Switch ServerGameState from New to JoinMatch");
+                UnityEngine.Debug.Log("Switch ServerGameState from New to JoinMatch");
                 networkDataManager.JoinMatch();
                 state = ServerGameState.JoinMatch;
             }
@@ -82,7 +89,7 @@ public class ServerGameWorkflow : WorkflowManager, IWorkflow
         {
             if (networkDataManager.CurrentMatch != null && networkDataManager.CurrentMatch.Match != null)
             {
-                Debug.Log("Switch ServerGameState from JoinMatch to WaitForClient");
+                UnityEngine.Debug.Log("Switch ServerGameState from JoinMatch to WaitForClient");
                 state = ServerGameState.WaitForClient;
             }
         }
@@ -93,7 +100,7 @@ public class ServerGameWorkflow : WorkflowManager, IWorkflow
             {
                 if (peer.IceConnectionState == ConnectionState.CONNECTED)
                 {
-                    Debug.LogWarning("Switch ServerGameState from WaitForClient to GameInProgress");
+                    UnityEngine.Debug.LogWarning("Switch ServerGameState from WaitForClient to GameInProgress");
                     videoSource.StartVideoSource();
                     state = ServerGameState.GameInProgress;
                 }
@@ -123,10 +130,13 @@ public class ServerGameWorkflow : WorkflowManager, IWorkflow
         }
         
         if(IdleTimeout()) {
+            WorkflowDisable();
             #if UNITY_EDITOR
                 UnityEditor.EditorApplication.isPlaying = false;
+            #else
+                // TODO fix dll and all thread cleanup, and call Application.Quit() instead.
+                Process.GetCurrentProcess().Kill();
             #endif
-            Application.Quit();
         }
 
         return null;
@@ -140,7 +150,7 @@ public class ServerGameWorkflow : WorkflowManager, IWorkflow
         IntPtr mdY = NativePeer.NativeMethods.MutableDataY();
         if (mdY == IntPtr.Zero)
         {
-            Debug.LogWarning($"initialize frame {frame.Width} {frame.Height}");
+            UnityEngine.Debug.LogWarning($"initialize frame {frame.Width} {frame.Height}");
             NativePeer.NativeMethods.InitializeVideoStreamingService(frame.Width, frame.Height);
             mdY = NativePeer.NativeMethods.MutableDataY();
         }
@@ -165,7 +175,7 @@ public class ServerGameWorkflow : WorkflowManager, IWorkflow
             // Check if we have reached beyond idle seconds.
             if (timeAlone > 60.0f)
             {
-                Debug.Log(" Quit application ");
+                UnityEngine.Debug.Log(" Quit application ");
                 return true;
             }
         }
@@ -187,4 +197,6 @@ public class ServerGameWorkflow : WorkflowManager, IWorkflow
         Closed
     }
     #endregion
+}
+
 }

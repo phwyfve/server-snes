@@ -73,23 +73,23 @@ namespace Emu
 
         public void WorkflowDisable()
         {
-            thread.Abort();
+            thread?.Abort();
         }
 
         public IWorkflow WorkflowUpdate()
         {
-            if(thread == null) {
-                EmuLibretroWrapper.Wrapper.AudioRtcBatch.Clear();
-                AudioThreadWorker worker = new AudioThreadWorker(
-                    NativeArray,
-                    frameBuffer,
-                    SamplingFreqHz,
-                    NbChannels,
-                    numberFramesFor10ms,
-                    peerConnectionManager);
-                thread = new Thread(worker.work);
-                thread.Start();
-            }
+            // if(thread == null) {
+            //     EmuLibretroWrapper.Wrapper.AudioRtcBatch.Clear();
+            //     AudioThreadWorker worker = new AudioThreadWorker(
+            //         NativeArray,
+            //         frameBuffer,
+            //         SamplingFreqHz,
+            //         NbChannels,
+            //         numberFramesFor10ms,
+            //         peerConnectionManager);
+            //     thread = new Thread(worker.work);
+            //     thread.Start();
+            // }
             return null;
         }
 

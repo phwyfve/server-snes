@@ -11,6 +11,9 @@ namespace Emu {
         [Inject]
         EmuConfig emuConfig;
 
+        [Inject]
+        private CommandLineArguments commandLine;
+
         private EmuLibretroWrapper.Wrapper wrapper;
 
         private float _frameTimer;
@@ -18,7 +21,11 @@ namespace Emu {
         public Renderer Display;
 
         private void Awake() {
-            LoadRom(Application.streamingAssetsPath + "/" + emuConfig.romName);
+            string romName = commandLine.GetEnv("game");
+            if(romName == null) {
+                romName = emuConfig.romName;
+            } 
+            LoadRom(Application.streamingAssetsPath + "/" + romName);
         }
 
         private void Update() {
