@@ -1,5 +1,6 @@
 local nk = require("nakama")
 local emu_worker = require("emu-worker")
+local service_rom = require("service-rom")
 
 local M = {}
 
@@ -15,17 +16,20 @@ function M.match_init(context, setupstate)
   local json = nk.json_decode(setupstate.initialstate)
   local gamestate = {
     presences = {},
-	playerNumber = {},
-	tickrate = 30, -- per sec
-	playerCount = 0,
-	serverJoined = 0,
-	serverLeft = 0
+	  playerNumber = {},
+	  tickrate = 30, -- per sec
+	  playerCount = 0,
+	  serverJoined = 0,
+	  serverLeft = 0
   }
   
-  local label = json.MathchName
+  local label = json.rom_name
   
   -- Create game worker
-  emu_worker.run_worker("Super Street Fighter II (Europe).sfc", json.MathchName)
+  local romFileName = service_rom.rom_file_name(label)
+  print("match label " .. label)
+  print("rom File Name " .. romFileName)
+  emu_worker.run_worker(romFileName, label)
   
   return gamestate, gamestate.tickrate, label
 end
@@ -95,7 +99,6 @@ function M.match_loop(context, dispatcher, tick, state, messages)
 
 
   for _, message in ipairs(messages) do
-    print("Receive message from " .. message.sender.username)
 
     -- send messages to all 
     local peers = {}

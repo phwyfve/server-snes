@@ -92,6 +92,9 @@ public class NetworkDataManager : MonoBehaviour
     [Inject]
     EmuConfig emuConfig;
 
+    [Inject]
+    private CommandLineArguments commandLine;
+
     public DataMessageEvent DataMessageEvent { get;} = new DataMessageEvent();
 
     protected const string PrefKeyName = "nakama.session";
@@ -238,7 +241,7 @@ public class NetworkDataManager : MonoBehaviour
         if (match == null)
         {
                 _emuMatch = new EmuMatch();
-                string romName = "sf2";
+                string romName = commandLine.GetEnv("match");
                 Debug.Log("Joining Emu match for rom: " + romName);
                 var payload = "{\"rom_name\": \"" + romName + "\"}";
                 var matchGetRpc = "match_get";
