@@ -1,9 +1,9 @@
 
 local service_rom = {
 	roms = {
-        ["super mario kart"] = "Super Mario Kart (USA).sfc",
-        ["street fighter 2"] = "Super Street Fighter II (Europe).sfc",
-        ["chrono trigger"] = "Chrono Trigger (USA).sfc",
+        ["earthworm jim"] = "Earthworm Jim (USA).sfc",
+        ["super street fighter II"] = "Super Street Fighter II (Europe).sfc",
+        ["earthbound"] = "Earthbound (U) [f1].smc",
         ["tetris attack"] = "Tetris Attack (USA) (En,Ja).sfc",
     }
 }
