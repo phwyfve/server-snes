@@ -13,7 +13,7 @@ app.post('/game', function(request, response){
   let match = `-match=${request.body.match}`;
   console.log(`run match using parameters ${game} ${match}`);
   const { spawn } = require('child_process');
-  spawn('/home/admin/_EmuServer/EmuServer_x64', [game, match]);
+  spawn('/home/admin/_emu/worker/EmuServer_x64', [game, match]);
   response.sendStatus(200);
 
 });

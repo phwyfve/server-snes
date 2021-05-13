@@ -21,7 +21,7 @@ services:
       - "-ecx"
       - >
           /nakama/nakama migrate up --database.address root@cockroachdb:26257 &&
-          exec /nakama/nakama --name nakama1 --database.address root@cockroachdb:26257 --match.max_empty_sec 30 --logger.level info --socket.max_message_size_bytes=16384 --socket.server_key=REMOVED-NAKAMA-SERVER-KEY
+          exec /nakama/nakama --name nakama1 --database.address root@cockroachdb:26257 --match.max_empty_sec 30 --logger.level info --socket.max_message_size_bytes=16384 --socket.server_key=REMOVED-NAKAMA-SERVER-KEY --session.token_expiry_sec=28800
     restart: always
     links:
       - "cockroachdb:db"
@@ -52,7 +52,8 @@ services:
       FQDN: pranafun.org
     volumes:
       - ./conf.d/nginx.conf:/etc/nginx/conf.d/default.conf
-      - /etc/letsencrypt/archive/pranafun.org/fullchain6.pem:/etc/cert/fullchain.pem
-      - /etc/letsencrypt/archive/pranafun.org/privkey6.pem:/etc/cert/privkey.pem
+      - /etc/letsencrypt/live/pranafun.org/fullchain.pem:/etc/cert/fullchain.pem
+      - /etc/letsencrypt/live/pranafun.org/privkey.pem:/etc/cert/privkey.pem
+      - /home/admin/_emu/web/dist:/usr/share/nginx/html
 volumes:
   data:

@@ -345,14 +345,15 @@ namespace Emu {
             private unsafe void RetroAudioSampleBatch(short* data, uint frames) {
                 for (int i = 0; i < frames * 2; ++i) {
 
-                    if(peerConnectionManagerInstance.HasActiveConnection)
-                    {
-                        AudioRtcBatch.Add(data[i]);
-                    }
-                    else
-                    {
-                        AudioRtcBatch.Clear();
-                    }
+                    // TODO : uncomment when streaming pipeline works with 32KHz samples.
+                    // if(peerConnectionManagerInstance.HasActiveConnection)
+                    // {
+                    //     AudioRtcBatch.Add(data[i]);
+                    // }
+                    // else
+                    // {
+                    //     AudioRtcBatch.Clear();
+                    // }
 #if UNITY_EDITOR
                     float value = data[i] * 0.000030517578125f; /* -32768..32767 to -1..0.999969482421875 */
                     value = Mathf.Clamp(value, -1.0f, 1.0f); // Unity's audio only takes values between -1 and 1.
