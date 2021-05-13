@@ -8,9 +8,9 @@ List of dependencies:
 - Zenject (https://github.com/modesttree/Zenject) : very usefull dependency injection asset for Unity3d
 
 ## build
-open project with unity 2020.15 minimum version
-on the editor menu, run the command Build Tool/Build Linux Server
-the output is on Build/EmuServerLinux. 
+open project with unity 2020.15 minimum version.
+On the editor menu, run the command Build Tool/Build Linux Server.
+The output is on Build/EmuServerLinux. 
 
 ## installation
 ### prerequisites
