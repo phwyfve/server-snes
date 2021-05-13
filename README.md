@@ -1,5 +1,6 @@
 # server-snes
-a unity-headless game server running and streaming an snes emulator
+a unity-headless game server running and streaming an snes emulator.
+
 List of dependencies:
 - Retro unity (https://github.com/Scorr/RetroUnity) : snes emulator wrapper for unity using libretro
 - Nakama (https://github.com/heroiclabs/nakama) : for sharing data during a game session (player inupts and signaling)
