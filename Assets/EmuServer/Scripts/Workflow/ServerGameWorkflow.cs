@@ -173,7 +173,7 @@ public class ServerGameWorkflow : WorkflowManager, IWorkflow
         {
             timeAlone = timeAlone + Time.deltaTime;
             // Check if we have reached beyond idle seconds.
-            if (timeAlone > 60.0f)
+            if (timeAlone > 20.0f)
             {
                 UnityEngine.Debug.Log(" Quit application ");
                 return true;

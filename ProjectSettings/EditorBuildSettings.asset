@@ -5,13 +5,13 @@ EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Scenes:
-  - enabled: 1
-    path: Assets/Emu/Scenes/Emu.unity
-    guid: 61963480b5b32824e86aeabd06b1746b
-  - enabled: 1
-    path: Assets/Emu/Scenes/GameScene.unity
-    guid: e7a69cff241f77c428ebbb5388bbacfe
   - enabled: 0
+    path: 
+    guid: 00000000000000000000000000000000
+  - enabled: 0
+    path: 
+    guid: 00000000000000000000000000000000
+  - enabled: 1
     path: Assets/EmuServer/Scenes/EmuServerScene.unity
     guid: f47be9b6c72cf744ab9915395d54498c
   m_configObjects: {}

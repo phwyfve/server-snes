@@ -84,7 +84,6 @@ public class NetworkDataManager : MonoBehaviour
 
     public ConnectionState ConnectionState { get { return connectionState; } }
 
-    const string scheme = "http";
     const string serverKey = "REMOVED-NAKAMA-SERVER-KEY";
 
     List<IUserPresence> _roomUsers = new List<IUserPresence>(10);
@@ -119,9 +118,9 @@ public class NetworkDataManager : MonoBehaviour
     {
         connectionState = ConnectionState.CHECKING;
 #if UNITY_EDITOR
-        Debug.Log($"Create Client {emuConfig.serverHost}:{emuConfig.serverPort} ");
+        Debug.Log($"Create Client {emuConfig.scheme}://{emuConfig.serverHost}:{emuConfig.serverPort} ");
 #endif
-        _client = new Client(scheme, emuConfig.serverHost, emuConfig.serverPort, serverKey, UnityWebRequestAdapter.Instance);
+        _client = new Client(emuConfig.scheme, emuConfig.serverHost, emuConfig.serverPort, serverKey, UnityWebRequestAdapter.Instance);
         _client.Timeout = 3600;
         RestoreSession();
     }
@@ -241,9 +240,12 @@ public class NetworkDataManager : MonoBehaviour
         if (match == null)
         {
                 _emuMatch = new EmuMatch();
-                string romName = commandLine.GetEnv("match");
-                Debug.Log("Joining Emu match for rom: " + romName);
-                var payload = "{\"rom_name\": \"" + romName + "\"}";
+                string matchId = commandLine.GetEnv("match");
+                if(matchId == null) {
+                    matchId = emuConfig.envMatch;
+                } 
+                Debug.Log("Joining Emu match for rom: " + matchId);
+                var payload = "{\"rom_name\": \"" + matchId + "\"}";
                 var matchGetRpc = "match_get";
                 var matchJsonDescription = await _socket.RpcAsync(matchGetRpc, payload);
                 _emuMatch.Description = JsonUtility.FromJson<MatchDescription>(matchJsonDescription.Payload);

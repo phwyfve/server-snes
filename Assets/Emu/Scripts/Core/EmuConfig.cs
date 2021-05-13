@@ -64,11 +64,15 @@ public class EmuConfig
     [SerializeField]
     public string serverHost;
     [SerializeField]
+    public string scheme;
+    [SerializeField]
     public int serverPort;
     [SerializeField]
     public string stunServer;
     [SerializeField]
-    public string romName;
+    public string envGameFileName;
+    [SerializeField]
+    public string envMatch;
     [SerializeField]
     public int nativeLogLevel = 2;
 

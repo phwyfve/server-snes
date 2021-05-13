@@ -89,18 +89,24 @@ namespace Emu
                 {
                     Debug.LogError("InitializeStreamingBuffer : Memory Pin/Allocation failed");
                 }
+
             }
 
             // Update Streaming buffer
-            streamingTexture.SetPixels(EmuLibretroWrapper.tex.GetPixels());
-            streamingTexture.Apply();
-
+            Color[] colors565 = EmuLibretroWrapper.tex.GetPixels();
+            streamingTexture.SetPixels(colors565);
+            
+            streamingTexture.Apply();            
+            colors565 = null;
+            
             byte[] textureData = streamingTexture.GetRawTextureData();
             if (_videoFrame.Ptr != IntPtr.Zero)
             {
                 Marshal.Copy(textureData, 0, _videoFrame.Ptr, textureData.Length);
                 _videoFrame.FrameId = _videoFrame.FrameId + 1;
+
             }
+            textureData = null;
 
         }
         
