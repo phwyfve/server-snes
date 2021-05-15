@@ -143,8 +143,11 @@ public class ServerGameWorkflow : WorkflowManager, IWorkflow
     }
 
 
+        [Inject]
+        EmuConfig emuConfig;
+
     #region Private Functions
-    private void UpdateI420Frame(Argb32VideoFrame frame)
+    private void UpdateI420Frame(NativeVideoFrame frame)
     {
 
         IntPtr mdY = NativePeer.NativeMethods.MutableDataY();
@@ -158,13 +161,11 @@ public class ServerGameWorkflow : WorkflowManager, IWorkflow
         IntPtr mdU = NativePeer.NativeMethods.MutableDataU();
         IntPtr mdV = NativePeer.NativeMethods.MutableDataV();
 
-
-        TextureConversion.NP_BGRAToI420(frame.Ptr,
+        TextureConversion.NP_RGB565ToI420(frame.Ptr,
                                                 (uint)frame.Width, (uint)frame.Height,
                                                 mdY, NativePeer.NativeMethods.StrideY(),
                                                 mdU, NativePeer.NativeMethods.StrideU(),
                                                 mdV, NativePeer.NativeMethods.StrideV());
-
     }
 
     private bool IdleTimeout()

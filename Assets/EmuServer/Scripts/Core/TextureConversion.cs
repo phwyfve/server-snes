@@ -32,4 +32,10 @@ public static class TextureConversion
                                             IntPtr uPlane, uint uStride,
                                             IntPtr vPlane, uint vStride);
 
+    [DllImport(dllPath, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int NP_RGB565ToI420(IntPtr rgb565BufferPtr,
+                                            uint w, uint h,
+                                            IntPtr yPlane, uint yStride,
+                                            IntPtr uPlane, uint uStride,
+                                            IntPtr vPlane, uint vStride);
 }

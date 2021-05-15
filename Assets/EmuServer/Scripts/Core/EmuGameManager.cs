@@ -23,7 +23,7 @@ namespace Emu {
         private void Awake() {
             string romName = commandLine.GetEnv("game");
             if(romName == null) {
-                romName = emuConfig.romName;
+                romName = emuConfig.envGameFileName;
             } 
             LoadRom(Application.streamingAssetsPath + "/" + romName);
         }

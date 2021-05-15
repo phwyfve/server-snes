@@ -9,18 +9,37 @@ using UnityEngine.Rendering;
 
 namespace Emu
 {
+
+    public interface IEmuVideoSource
+    {
+        NativeVideoFrame Frame { get; }
+
+        void StartVideoSource();
+
+        void StopVideoSource();
+
+    }
+
+    public class NativeVideoFrame
+    {
+        public int FrameId { get; set; } = 0;
+        public int Width { get; set; }
+        public int Height { get; set; }
+        public IntPtr Ptr { get; set; }
+    }
+
     public class LibRetroVideoSource : MonoBehaviour, IEmuVideoSource
     {
 
         #region PROPERTIES_AND_FIELDS
         
-        Argb32VideoFrame _videoFrame;
+        NativeVideoFrame _videoFrame;
         private Texture2D streamingTexture;
         private GCHandle streamingTextureHandle;
 
         private IEnumerator _videoSourceCoroutine = null;
 
-        public Argb32VideoFrame Frame
+        public NativeVideoFrame Frame
         {
             get
             {
@@ -73,8 +92,8 @@ namespace Emu
 
             if (streamingTexture == null)
             {
-                streamingTexture = new Texture2D(EmuLibretroWrapper.tex.width, EmuLibretroWrapper.tex.height, TextureFormat.ARGB32, false);
-                _videoFrame = new Argb32VideoFrame();
+                streamingTexture = new Texture2D(EmuLibretroWrapper.tex.width, EmuLibretroWrapper.tex.height, TextureFormat.RGB565, false);
+                _videoFrame = new NativeVideoFrame();
                 _videoFrame.FrameId = 0;
                 _videoFrame.Width = streamingTexture.width;
                 _videoFrame.Height = streamingTexture.height;
@@ -92,14 +111,7 @@ namespace Emu
 
             }
 
-            // Update Streaming buffer
-            Color[] colors565 = EmuLibretroWrapper.tex.GetPixels();
-            streamingTexture.SetPixels(colors565);
-            
-            streamingTexture.Apply();            
-            colors565 = null;
-            
-            byte[] textureData = streamingTexture.GetRawTextureData();
+            byte[] textureData = EmuLibretroWrapper.tex.GetRawTextureData();
             if (_videoFrame.Ptr != IntPtr.Zero)
             {
                 Marshal.Copy(textureData, 0, _videoFrame.Ptr, textureData.Length);
