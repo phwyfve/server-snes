@@ -1,7 +1,7 @@
 {
     "serverHost": "3.127.228.233",
 	"serverPort": "7350",
-	"stunServer": "stun:andy3d-dev-turn-server.westeurope.cloudapp.azure.com",
+	"stunServer": "stun:pranafun.org:3478",
 	"envMatch": "super street fighter II",
 	"envGameFileName": "Super Street Fighter II (Europe).sfc",
 	"nativeLogLevel": "2",
