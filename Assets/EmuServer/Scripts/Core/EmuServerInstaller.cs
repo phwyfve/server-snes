@@ -18,7 +18,7 @@ public class EmuServerInstaller : MonoInstaller
         Container.Bind<PeerConnectionManager>().FromNewComponentOnNewGameObject().WithGameObjectName("PeerConnectionManager").AsSingle().NonLazy();
         Container.Bind<EmuGameManager>().FromComponentInNewPrefab(gamePrefab).WithGameObjectName("Game").AsSingle().NonLazy();
         Container.Bind<EmuAudioStreamingWorkflow>().AsSingle().NonLazy();
-        Container.Bind<IEmuVideoSource>().To<LibRetroVideoSource>().FromNewComponentOnNewGameObject().WithGameObjectName("SceneVideoSource").AsSingle().NonLazy();
+        Container.Bind<IEmuVideoSource>().To<HeadlessVideoSource>().FromNewComponentOnNewGameObject().WithGameObjectName("SceneVideoSource").AsSingle().NonLazy();
         Container.Bind<ServerGameWorkflow>().FromNewComponentOnNewGameObject().WithGameObjectName("ServerGameWorkflow").AsSingle().NonLazy();
     }
 }

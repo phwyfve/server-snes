@@ -28,7 +28,106 @@ namespace Emu
         public IntPtr Ptr { get; set; }
     }
 
-    public class LibRetroVideoSource : MonoBehaviour, IEmuVideoSource
+    public class HeadlessVideoSource : MonoBehaviour, IEmuVideoSource
+    {
+        #region PROPERTIES_AND_FIELDS
+        
+        NativeVideoFrame _videoFrame;
+        private GCHandle _imageBufferHandle;
+
+        private IEnumerator _videoSourceCoroutine = null;
+
+        public NativeVideoFrame Frame
+        {
+            get
+            {
+                return _videoFrame;
+            }
+        }
+        #endregion
+
+        #region MonoBehaviours
+
+        void OnDestroy()
+        {
+            if (_imageBufferHandle != null && _imageBufferHandle.IsAllocated)
+            {
+                _imageBufferHandle.Free();
+            }
+        }
+
+        
+        #endregion
+
+        #region PUBLIC_METHODS
+
+        public void StartVideoSource()
+        {
+            if (_videoSourceCoroutine != null)
+            {
+                StopCoroutine(_videoSourceCoroutine);
+                _videoSourceCoroutine = null;
+            }
+            _videoSourceCoroutine = VideoSourceCoroutine(30);
+            StartCoroutine(_videoSourceCoroutine);
+        }
+
+        public void StopVideoSource()
+        {
+            if (_videoSourceCoroutine != null)
+            {
+                StopCoroutine(_videoSourceCoroutine);
+                _videoSourceCoroutine = null;
+            }
+        }
+
+        void CaptureFrame()
+        {
+            if (EmuLibretroWrapper.Dst == null)
+            {
+                return;
+            }
+
+            if (_videoFrame == null)
+            {
+                _videoFrame = new NativeVideoFrame();
+                _videoFrame.FrameId = 0;
+                _videoFrame.Width = EmuLibretroWrapper.w;
+                _videoFrame.Height = EmuLibretroWrapper.h;
+
+                _imageBufferHandle = GCHandle.Alloc(EmuLibretroWrapper.Dst, GCHandleType.Pinned);
+                if (_imageBufferHandle.IsAllocated && _imageBufferHandle.AddrOfPinnedObject() != IntPtr.Zero)
+                {
+                    _videoFrame.Ptr = _imageBufferHandle.AddrOfPinnedObject();
+                }
+                else
+                {
+                    Debug.LogError("InitializeStreamingBuffer : Memory Pin/Allocation failed");
+                }
+
+            }
+
+            _videoFrame.FrameId = _videoFrame.FrameId + 1;
+
+        }
+        
+        #endregion
+
+        #region Private Methods
+
+        private IEnumerator VideoSourceCoroutine(uint framerate)
+        {
+            while (true)
+            {
+                yield return new WaitForSecondsRealtime(1f / framerate);
+                CaptureFrame();
+            }
+        }
+
+        #endregion
+    }
+
+    public class UnityTextureVideoSource : MonoBehaviour, IEmuVideoSource
     {
 
         #region PROPERTIES_AND_FIELDS

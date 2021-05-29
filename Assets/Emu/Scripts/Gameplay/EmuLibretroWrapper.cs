@@ -239,96 +239,33 @@ namespace Emu {
                 uint j;
 
                 switch (_pixelFormat) {
-                    case PixelFormat.RetroPixelFormat_0RGB1555:
-
-                        LibretroWrapper.w = Convert.ToInt32(width);
-                        LibretroWrapper.h = Convert.ToInt32(height);
-                        if (tex == null) {
-                            tex = new Texture2D(LibretroWrapper.w, LibretroWrapper.h, TextureFormat.RGB565, false);
-                        }
-                        LibretroWrapper.p = Convert.ToInt32(pitch);
-
-                        //size = Marshal.SizeOf(typeof(short));
-                        for (i = 0; i < height; i++) {
-                            for (j = 0; j < width; j++) {
-                                short packed = Marshal.ReadInt16(pixels);
-                                _frameBuffer[i * width + j] = new Pixel {
-                                    Alpha = 1
-                                    ,
-                                    Red = ((packed >> 10) & 0x001F) / 31.0f
-                                    ,
-                                    Green = ((packed >> 5) & 0x001F) / 31.0f
-                                    ,
-                                    Blue = (packed & 0x001F) / 31.0f
-                                };
-                                var color = new Color(((packed >> 10) & 0x001F) / 31.0f, ((packed >> 5) & 0x001F) / 31.0f, (packed & 0x001F) / 31.0f, 1.0f);
-                                tex.SetPixel((int)i, (int)j, color);
-                                //pixels = (IntPtr)((int)pixels + size);
-                            }
-                            tex.filterMode = FilterMode.Trilinear;
-                            tex.Apply();
-                            //pixels = (IntPtr)((int)rowStart + pitch);
-                            //rowStart = pixels;
-                        }
-                        break;
-                    case PixelFormat.RetroPixelFormatXRGB8888:
-
-                        LibretroWrapper.w = Convert.ToInt32(width);
-                        LibretroWrapper.h = Convert.ToInt32(height);
-                        if (tex == null) {
-                            tex = new Texture2D(LibretroWrapper.w, LibretroWrapper.h, TextureFormat.RGB565, false);
-                        }
-                        LibretroWrapper.p = Convert.ToInt32(pitch);
-
-                        //size = Marshal.SizeOf(typeof(int));
-                        for (i = 0; i < height; i++) {
-                            for (j = 0; j < width; j++) {
-                                int packed = Marshal.ReadInt32(pixels);
-                                _frameBuffer[i * width + j] = new Pixel {
-                                    Alpha = 1,
-                                    Red = ((packed >> 16) & 0x00FF) / 255.0f,
-                                    Green = ((packed >> 8) & 0x00FF) / 255.0f,
-                                    Blue = (packed & 0x00FF) / 255.0f
-                                };
-                                var color = new Color(((packed >> 16) & 0x00FF) / 255.0f, ((packed >> 8) & 0x00FF) / 255.0f, (packed & 0x00FF) / 255.0f, 1.0f);
-                                tex.SetPixel((int)i, (int)j, color);
-                                //pixels = (IntPtr)((int)pixels + size);
-                            }
-                            //pixels = (IntPtr)((int)rowStart + pitch);
-                            //rowStart = pixels;
-
-                        }
-
-                        tex.filterMode = FilterMode.Trilinear;
-                        tex.Apply();
-                        break;
-
+                    
                     case PixelFormat.RetroPixelFormatRGB565:
 
                         var imagedata565 = new IntPtr(data);
-                        LibretroWrapper.w = Convert.ToInt32(width);
-                        LibretroWrapper.h = Convert.ToInt32(height);
+                        EmuLibretroWrapper.w = Convert.ToInt32(width);
+                        EmuLibretroWrapper.h = Convert.ToInt32(height);
                         if (tex == null) {
-                            tex = new Texture2D(LibretroWrapper.w, LibretroWrapper.h, TextureFormat.RGB565, false);
+                            tex = new Texture2D(EmuLibretroWrapper.w, EmuLibretroWrapper.h, TextureFormat.RGB565, false);
                         }
-                        LibretroWrapper.p = Convert.ToInt32(pitch);
-                        int srcsize565 = 2 * (LibretroWrapper.p * LibretroWrapper.h);
-                        int dstsize565 = 2 * (LibretroWrapper.w * LibretroWrapper.h);
+                        EmuLibretroWrapper.p = Convert.ToInt32(pitch);
+                        int srcsize565 = 2 * (EmuLibretroWrapper.p * EmuLibretroWrapper.h);
+                        int dstsize565 = 2 * (EmuLibretroWrapper.w * EmuLibretroWrapper.h);
                         if (Src == null || Src.Length != srcsize565)
                             Src = new byte[srcsize565];
                         if (Dst == null || Dst.Length != dstsize565)
                             Dst = new byte[dstsize565];
                         Marshal.Copy(imagedata565, Src, 0, srcsize565);
                         int m565 = 0;
-                        for (int y = 0; y < LibretroWrapper.h; y++) {
-                            for (int k = 0 * 2 + y * LibretroWrapper.p; k < LibretroWrapper.w * 2 + y * LibretroWrapper.p; k++) {
+                        for (int y = 0; y < EmuLibretroWrapper.h; y++) {
+                            for (int k = 0 * 2 + y * EmuLibretroWrapper.p; k < EmuLibretroWrapper.w * 2 + y * EmuLibretroWrapper.p; k++) {
                                 Dst[m565] = Src[k];
                                 m565++;
                             }
                         }
-                        tex.LoadRawTextureData(Dst);
-                        tex.filterMode = FilterMode.Trilinear;
-                        tex.Apply();
+                        //tex.LoadRawTextureData(Dst);
+                        //tex.filterMode = FilterMode.Trilinear;
+                        //tex.Apply();
                         break;
                     case PixelFormat.RetroPixelFormatUnknown:
                         _frameBuffer = null;
@@ -379,43 +316,6 @@ namespace Emu {
                 }
                 return  ((keyState & (1 << (byte)id)) == 0) ? (short)0 : (short)1;
 
-                //switch (id) {
-                //    case 0:
-                //        //return Input.GetKey(KeyCode.Z) ? (short) 1 : (short) 0; // B
-                //        return keyState & 
-                //    case 1:
-                //        return Input.GetKey(KeyCode.A) ? (short) 1 : (short) 0; // Y
-                //    case 2:
-                //        return Input.GetKey(KeyCode.Space) ? (short) 1 : (short) 0; // SELECT
-                //    case 3:
-                //        return Input.GetKey(KeyCode.Return) ? (short) 1 : (short) 0; // START
-                //    case 4:
-                //        return Input.GetKey(KeyCode.UpArrow) ? (short) 1 : (short) 0; // UP
-                //    case 5:
-                //        return Input.GetKey(KeyCode.DownArrow) ? (short) 1 : (short) 0; // DOWN
-                //    case 6:
-                //        return Input.GetKey(KeyCode.LeftArrow) ? (short) 1 : (short) 0; // LEFT
-                //    case 7:
-                //        return Input.GetKey(KeyCode.RightArrow) ? (short) 1 : (short) 0; // RIGHT
-                //    case 8:
-                //        return Input.GetKey(KeyCode.X) ? (short) 1 : (short) 0; // A
-                //    case 9:
-                //        return Input.GetKey(KeyCode.S) ? (short) 1 : (short) 0; // X
-                //    case 10:
-                //        return Input.GetKey(KeyCode.Q) ? (short) 1 : (short) 0; // L
-                //    case 11:
-                //        return Input.GetKey(KeyCode.W) ? (short) 1 : (short) 0; // R
-                //    case 12:
-                //        return Input.GetKey(KeyCode.E) ? (short) 1 : (short) 0;
-                //    case 13:
-                //        return Input.GetKey(KeyCode.R) ? (short) 1 : (short) 0;
-                //    case 14:
-                //        return Input.GetKey(KeyCode.T) ? (short) 1 : (short) 0;
-                //    case 15:
-                //        return Input.GetKey(KeyCode.Y) ? (short) 1 : (short) 0;
-                //    default:
-                //        return 0;
-                //}
             }
 
             private unsafe bool RetroEnvironment(uint cmd, void* data) {
@@ -622,7 +522,6 @@ namespace Emu {
                 RetroGetSystemAVInfo = dllHandler.GetMethod<RetroGetSystemAVInfoDelegate>("retro_get_system_av_info");
                 RetroLoadGame = dllHandler.GetMethod<RetroLoadGameDelegate>("retro_load_game");
                 RetroSetVideoRefresh = dllHandler.GetMethod<RetroSetVideoRefreshDelegate>("retro_set_video_refresh");
-                //RetroSetAudioSample = dllHandler.GetMethod<RetroSetAudioSampleDelegate>("retro_set_audio_sample");
                 RetroSetAudioSampleBatch = dllHandler.GetMethod<RetroSetAudioSampleBatchDelegate>("retro_set_audio_sample_batch");
                 RetroSetInputPoll = dllHandler.GetMethod<RetroSetInputPollDelegate>("retro_set_input_poll");
                 RetroSetInputState = dllHandler.GetMethod<RetroSetInputStateDelegate>("retro_set_input_state");
