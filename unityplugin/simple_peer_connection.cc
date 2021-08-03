@@ -692,7 +692,17 @@ void SimplePeerConnection::OnIceGatheringChange (webrtc::PeerConnectionInterface
 {
   RTC_LOG (INFO) << __FUNCTION__ << " " << new_state;
 
-  if (new_state == webrtc::PeerConnectionInterface::kIceGatheringComplete)
+  if (new_state == webrtc::PeerConnectionInterface::kIceGatheringGathering)
+	{
+		// Gathering started, start gathering timeout
+		_iceGatheringTimeoutInvoker.reset (new rtc::AsyncInvoker ());
+		_iceGatheringTimeoutInvoker->AsyncInvokeDelayed<void> (RTC_FROM_HERE, rtc::Thread::Current (),
+															   rtc::Bind (&SimplePeerConnection::OnIceGatheringTiemout, this), 1000);
+	}
+
+  // sometimes gathering timeout can take more than 30 seconds, 
+  // so this code will randomly not work, and need to rely on a 2.5 seconds timeout instead
+  /*if (new_state == webrtc::PeerConnectionInterface::kIceGatheringComplete)
   {
 
     // Ice gathering time out, SDP with candidates is ready to send
@@ -710,5 +720,23 @@ void SimplePeerConnection::OnIceGatheringChange (webrtc::PeerConnectionInterface
     if (OnLocalSdpWithIceReady) {
       OnLocalSdpWithIceReady (localSdp->type().c_str(), sdp.c_str(), managedPointer);
     }
-  }
+  }*/
+}
+
+void SimplePeerConnection::OnIceGatheringTiemout ()
+{
+	// Ice gathering time out, SDP with candidates is ready to send
+	for (size_t i = 0; i < savedCandidates.size(); ++i)
+	{
+		RTC_LOG (INFO) << __FUNCTION__ << "AddCandidate " << i;
+		localSdp->AddCandidate(savedCandidates[i]);
+		delete savedCandidates[i];
+	}
+	savedCandidates.clear();
+
+	std::string sdp;
+	localSdp->ToString(&sdp);
+
+	if (OnLocalSdpWithIceReady)
+		OnLocalSdpWithIceReady (localSdp->type ().c_str(), sdp.c_str(), managedPointer);
 }

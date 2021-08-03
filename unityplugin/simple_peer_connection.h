@@ -99,6 +99,9 @@ class SimplePeerConnection : public webrtc::PeerConnectionObserver,
   void OnIceCandidate(const webrtc::IceCandidateInterface* candidate) override;
   void OnIceConnectionReceivingChange(bool receiving) override {}
 
+  // sometimes ice gathering can take more than 30 seconds, setting a timeout is useful
+  void OnIceGatheringTiemout ();
+
   // CreateSessionDescriptionObserver implementation.
   void OnSuccess(webrtc::SessionDescriptionInterface* desc) override;
   void OnFailure(webrtc::RTCError error) override;
@@ -152,6 +155,8 @@ class SimplePeerConnection : public webrtc::PeerConnectionObserver,
   std::vector<webrtc::IceCandidateInterface*> savedCandidates;
   // the sdp to be amended (with ice candidates)
   webrtc::SessionDescriptionInterface* localSdp = nullptr;
+  // Ice gathering timer. Inspired from SIPJs : http://sipjs.com/api/0.7.0/ua_configuration_parameters/#icecheckingtimeout 
+  std::unique_ptr<rtc::AsyncInvoker> _iceGatheringTimeoutInvoker;
 
   // managed pointer (passed by C#)
   uint8_t* managedPointer;
