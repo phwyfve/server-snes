@@ -18,6 +18,22 @@ on a linux vm, install docker and npm.
 ```
 mkdir /home/admin/_emu
 ```
+
+### ssl certificates (lets encrypt)
+install certbot, with nginx update method
+```
+apt update
+apt-get install certbot python-certbot-nginx
+certbot --nginx
+```
+Generate ssl certificates
+```
+letsencrypt certonly -a webroot --webroot-path=/var/www/html -d pranafun.org
+```
+your certificate and chain should be on 
+/etc/letsencrypt/live/pranafun.org/fullchain.pem
+/etc/letsencrypt/live/pranafun.org/privkey.pem
+
 ### launcher installation
 copy folder launcher-worker /home/admin/_emu/launcher-worker
 ```
