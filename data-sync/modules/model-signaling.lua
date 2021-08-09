@@ -2,7 +2,7 @@ local model = {
 	
     NetworkDataType = 
     {
-        COMMAND_SIGNALING = 82
+        COMMAND_SIGNALING = 85
     },
 
     MessageBroadcastTo =

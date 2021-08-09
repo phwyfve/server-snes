@@ -1,5 +1,5 @@
 local nk = require("nakama")
-local NetworkDataType = require("model-network-data-type")
+local model = require("model-signaling")
 local module_signaling = require("module-signaling")
 
 -- @module andy-http
@@ -109,7 +109,7 @@ function M.match_leave(context, dispatcher, tick, state, presences)
   return state
 end
 
-function M.process_result(result, all_peers, all_peers_but_sender, sender)
+function M.process_result(dispatcher, result, all_peers, all_peers_but_sender, sender)
   local receivers = all_peers
   if result.to == model.MessageBroadcastTo.AllButSender then
     receivers = all_peers_but_sender
@@ -130,11 +130,6 @@ function M.match_loop(context, dispatcher, tick, state, messages)
   local start_time_ms = nk.time()
   local nb_seconds = tick/state.tickrate
 
-  --  every second match time to clients
-  if tick % state.tickrate == 0 then
-    dispatcher.broadcast_message(model.NetworkDataType.SESSION_TIMER, "" .. tick/state.tickrate)
-  end
-
   -- Process input messages
   for _, message in ipairs(messages) do
     -- by default, send messages to all except sender.
@@ -142,10 +137,9 @@ function M.match_loop(context, dispatcher, tick, state, messages)
     local all_peers = {}
     local all_peers_but_sender = {}
     for _, presence in pairs(state.presences) do
-        table.insert(all_peers, presence)
-        if presence.username ~= message.sender.username then
-          table.insert(all_peers_but_sender, presence)
-        end
+      table.insert(all_peers, presence)
+      if presence.username ~= message.sender.username then
+        table.insert(all_peers_but_sender, presence)
       end
     end
 
@@ -156,18 +150,16 @@ function M.match_loop(context, dispatcher, tick, state, messages)
     if (message.op_code == model.NetworkDataType.COMMAND_SIGNALING) then
       local result = module_signaling.process_message(dispatcher, commandParameters, peers)
       if result ~= nil then
-        process_result(result, all_peers, all_peers_but_sender, message.sender)
+        M.process_result(dispatcher, result, all_peers, all_peers_but_sender, message.sender)
       end
     end
   end
 
   if nb_seconds < 30 then
     -- timeout check on server side
-    local result = module_signaling.update(tick, state.tickrate, state.player_count)
+    local result = module_signaling.update(tick, state.tickrate, state.playerCount)
     if result ~= nil then
-      if result ~= nil then
-        process_result(result, all_peers, all_peers_but_sender, message.sender)
-      end
+      M.process_result(dispatcher, result, all_peers, all_peers_but_sender, nil)
     end
   end
 

@@ -91,7 +91,7 @@ function module_signaling.cleanup_match_leave(presence, total_users)
 	return result
 end
 
-function update_match_state()
+function module_signaling.update_match_state()
     local message = nil
     local nb_users = module_signaling.call_users_number
     local nb_checking = 0
@@ -183,7 +183,7 @@ function module_signaling.update(tick, tickrate, player_count)
     -- Initializing state (callee not yet ringing)
     if ( module_signaling.call_state == model.CallState.Initializing ) then
 
-        if( nb_seconds > 5 and player_count < 2 ) then
+        if nb_seconds > 5 and player_count < 2 then
             -- call timeout, match will be cleanup and killed
             module_signaling.call_state = model.CallState.Closed
             local data = {
