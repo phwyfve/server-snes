@@ -30,10 +30,11 @@ local model = {
 
     -- copy of the SignalingAction enum as defined on C# project
     SignalingAction = {
-        ConnectionInfo = 0,
-        CallStateInfo = 1,
-        Sdp = 2,
-        IceCandidate = 3,
+        NewCall = 0,
+        ConnectionInfo = 1,
+        CallStateInfo = 2,
+        Sdp = 3,
+        IceCandidate = 4,
     },
 
     -- copy of the SignalingMetadataKeys enum as defined on C# project

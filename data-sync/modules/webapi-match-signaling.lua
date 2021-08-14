@@ -1,4 +1,5 @@
 local nk = require("nakama")
+local model = require("model-signaling")
 
 -- copy of the NotificationType enum as defined on C# sdk project
 local NotificationType =
@@ -23,22 +24,26 @@ local function match_create_signaling(context, payload)
   -- create a match having json.MatchName containing the conference ID
   local match_id = nk.match_create(modulename, setupstate)
 
-  local result = {
+  local data = {
     ["match_id"] = match_id,
     ["conference_id"] = conference_id,
   }
-  local json_result = nk.json_encode(result)
-
+  local json_data = nk.json_encode(data)
+  local command = {
+    ["action"] = model.SignalingAction.NewCall,
+    ["json_data"] = json_data,
+    ["net_id"] = caller_data.user_id_caller
+  }
   -- send a notification to the callee
   local user_id = caller_data.user_id_callee
   local sender_id = caller_data.user_id_caller
   local subject = "Call"
   local code = NotificationType.Call
   local persistent = true
-  nk.notification_send(user_id, subject, result, code, sender_id, persistent)
+  nk.notification_send(user_id, subject, command, code, sender_id, persistent)
 
   -- return the matchId and conferenceId
-  return json_result
+  return nk.json_encode(command)
 end
 
 nk.register_rpc(match_create_signaling, "match_create_signaling")
