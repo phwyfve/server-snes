@@ -179,12 +179,13 @@ end
 function module_signaling.update(tick, tickrate, player_count)
     local result = nil
     local nb_seconds = tick/tickrate
-
+    
     -- Initializing state (callee not yet ringing)
     if ( module_signaling.call_state == model.CallState.Initializing ) then
 
         if nb_seconds > 5 and player_count < 2 then
             -- call timeout, match will be cleanup and killed
+            nk.logger_info("solo call timeout")
             module_signaling.call_state = model.CallState.Closed
             local data = {
                 ["call_state"] = model.CallState.Closed, 
@@ -207,6 +208,7 @@ function module_signaling.update(tick, tickrate, player_count)
     -- Ringing state (caller and callee ringing, waiting for the call to be established)
     if ( module_signaling.call_state == model.CallState.Ringing ) then
         if ( nb_seconds > 20 ) then
+            nk.logger_info("duo call timeout")
             -- call timeout, match will be cleanup and killed
             module_signaling.call_state = model.CallState.Closed
             local data = {

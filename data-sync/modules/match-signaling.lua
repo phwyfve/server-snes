@@ -89,7 +89,7 @@ function M.match_leave(context, dispatcher, tick, state, presences)
   for _, presence in ipairs(presences) do
     state.presences[presence.session_id] = nil
     M.update_player_count(state)
-    local result = andy_session.cleanup_match_leave(presence, state.playerCount)
+    local result = module_signaling.cleanup_match_leave(presence, state.playerCount)
     if(result ~= nil) then
       local peers = {}
       for _, presence in pairs(state.presences) do
@@ -114,6 +114,7 @@ function M.process_result(dispatcher, result, all_peers, all_peers_but_sender, s
   if result.to == model.MessageBroadcastTo.AllButSender then
     receivers = all_peers_but_sender
   end
+
   dispatcher.broadcast_message(result.op_code, nk.json_encode(result.message), receivers, sender)
 end
 
@@ -129,15 +130,20 @@ end
 function M.match_loop(context, dispatcher, tick, state, messages)
   local start_time_ms = nk.time()
   local nb_seconds = tick/state.tickrate
+  local all_peers = {}
+  local all_peers_but_sender = {}
+  
+  for _, presence in pairs(state.presences) do
+    table.insert(all_peers, presence)
+  end
 
   -- Process input messages
   for _, message in ipairs(messages) do
+    all_peers_but_sender = {}
+
     -- by default, send messages to all except sender.
     -- exception for the following commands, the sender will receive them after server processing
-    local all_peers = {}
-    local all_peers_but_sender = {}
     for _, presence in pairs(state.presences) do
-      table.insert(all_peers, presence)
       if presence.username ~= message.sender.username then
         table.insert(all_peers_but_sender, presence)
       end
@@ -159,7 +165,7 @@ function M.match_loop(context, dispatcher, tick, state, messages)
     -- timeout check on server side
     local result = module_signaling.update(tick, state.tickrate, state.playerCount)
     if result ~= nil then
-      M.process_result(dispatcher, result, all_peers, all_peers_but_sender, nil)
+      M.process_result(dispatcher, result, all_peers, all_peers, nil)
     end
   end
 
