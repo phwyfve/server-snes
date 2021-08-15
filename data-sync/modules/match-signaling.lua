@@ -150,11 +150,11 @@ function M.match_loop(context, dispatcher, tick, state, messages)
     end
 
     -- json to data
-    local commandParameters = nk.json_decode(message)
+    local commandParameters = nk.json_decode(message.data)
 
     -- Process messages
     if (message.op_code == model.NetworkDataType.COMMAND_SIGNALING) then
-      local result = module_signaling.process_message(dispatcher, commandParameters, peers)
+      local result = module_signaling.process_command(commandParameters)
       if result ~= nil then
         M.process_result(dispatcher, result, all_peers, all_peers_but_sender, message.sender)
       end
