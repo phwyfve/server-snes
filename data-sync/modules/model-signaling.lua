@@ -16,14 +16,15 @@ local model = {
         New = 0,
         Checking = 1,
         Connected = 2,
-        Failed = 3,
-        Closed = 4
+        Complete = 3,
+        Failed = 4,
+        Closed = 5
     },
 
     -- call state 
     CallState = {
         Initializing = 0,
-        Ringing = 1,
+        Establishing = 1,
         Established = 2,
         Closed = 3
     },

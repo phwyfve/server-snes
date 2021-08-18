@@ -10,9 +10,9 @@ local model = require("model-signaling")
 --   1-2) nakama send a 'call' notification with the matchId and conferenceId to the callee.
 --   1-3) caller connect to the match having this matchId.
 --   1-4) the call state is Initializing
--- 2) callee phone is ringing
+-- 2) callee phone is Establishing
 --   2-1) callee connect to the match receied in the notification.
---   2-2) if callee joined match in less that 5 seconds, call state is Ringing
+--   2-2) if callee joined match in less that 5 seconds, call state is Establishing
 --        if callee did not join match in less that 5 seconds, call state is Closed (error 408 'user could not be reached'), and the match is over.
 -- 3) caller creates a peer connection and send the sdp offer to callee.
 -- 4) callee receives the sdp offer, and generates an answer.
@@ -38,9 +38,9 @@ function module_signaling.on_new_user(presence, total_users)
     end
 
     if module_signaling.call_users_number > 1 and module_signaling.call_state == model.CallState.Initializing then
-        module_signaling.call_state = model.CallState.Ringing
+        module_signaling.call_state = model.CallState.Establishing
         local data = {
-            ["call_state"] = model.CallState.Ringing
+            ["call_state"] = model.CallState.Establishing
         }
         local message = {
             ["action"] = model.SignalingAction.CallStateInfo,
@@ -67,7 +67,7 @@ function module_signaling.cleanup_match_leave(presence, total_users)
     end
 
     if module_signaling.call_users_number == 1 and 
-      (module_signaling.call_state == model.CallState.Ringing or module_signaling.call_state == model.CallState.Established) then
+      (module_signaling.call_state == model.CallState.Establishing or module_signaling.call_state == model.CallState.Established) then
             -- call canceled, match will be cleanup and killed
         module_signaling.call_state = model.CallState.Closed
 
@@ -100,23 +100,29 @@ function module_signaling.update_match_state()
     local nb_closed = 0
 
     for _, user in pairs(module_signaling.user_state) do
-        if user.connection_state == model.UserConnectionState.Checking then
+        print ("fucking connection state " .. user.connection_state)
+        local user_connection_state = tonumber(user.connection_state)
+        print ("fuckingz connection state " .. user_connection_state)
+        if user_connection_state == model.UserConnectionState.Checking then
             nb_checking = nb_checking + 1
-        elseif user.connection_state == model.UserConnectionState.Connected then
+        elseif user_connection_state == model.UserConnectionState.Connected then
             nb_connected = nb_connected + 1
-        elseif user.connection_state == model.UserConnectionState.Failed then
+        elseif user_connection_state == model.UserConnectionState.Complete then
+            nb_connected = nb_connected + 1
+        elseif user_connection_state == model.UserConnectionState.Failed then
             nb_failed = nb_failed + 1
-        elseif user.connection_state == model.UserConnectionState.Closed then
+        elseif user_connection_state == model.UserConnectionState.Closed then
             nb_closed = nb_closed + 1
         end
     end
 
-    -- Ringing state (caller and callee ringing, waiting for the call to be established)
-    if module_signaling.call_state == model.CallState.Ringing then
+    -- Establishing state (caller and callee Establishing, waiting for the call to be established)
+    if module_signaling.call_state == model.CallState.Establishing then
         
         if nb_users == 2 then
             if nb_connected == nb_users then
                 module_signaling.call_state = model.CallState.Established
+
                 local data = {
                     ["call_state"] = model.CallState.Established
                 }
@@ -148,7 +154,7 @@ function module_signaling.process_command(commandParameters)
 		local data = nk.json_decode(commandParameters[model.SignalingMetadataKeys.JsonData])
         if module_signaling.user_state[netId] ~= nil then
             module_signaling.user_state[netId] = data
-            message = update_match_state()
+            local message = module_signaling.update_match_state()
             if message ~= nil then
                 result = {
                     ["to"] = model.MessageBroadcastTo.All,
@@ -180,7 +186,7 @@ function module_signaling.update(tick, tickrate, player_count)
     local result = nil
     local nb_seconds = tick/tickrate
     
-    -- Initializing state (callee not yet ringing)
+    -- Initializing state (callee not yet Establishing)
     if ( module_signaling.call_state == model.CallState.Initializing ) then
 
         if nb_seconds > 5 and player_count < 2 then
@@ -205,8 +211,8 @@ function module_signaling.update(tick, tickrate, player_count)
         end
     end
 
-    -- Ringing state (caller and callee ringing, waiting for the call to be established)
-    if ( module_signaling.call_state == model.CallState.Ringing ) then
+    -- Establishing state (caller and callee Establishing, waiting for the call to be established)
+    if ( module_signaling.call_state == model.CallState.Establishing ) then
         if ( nb_seconds > 20 ) then
             nk.logger_info("duo call timeout")
             -- call timeout, match will be cleanup and killed
