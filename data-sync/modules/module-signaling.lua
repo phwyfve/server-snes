@@ -100,9 +100,7 @@ function module_signaling.update_match_state()
     local nb_closed = 0
 
     for _, user in pairs(module_signaling.user_state) do
-        print ("fucking connection state " .. user.connection_state)
         local user_connection_state = tonumber(user.connection_state)
-        print ("fuckingz connection state " .. user_connection_state)
         if user_connection_state == model.UserConnectionState.Checking then
             nb_checking = nb_checking + 1
         elseif user_connection_state == model.UserConnectionState.Connected then

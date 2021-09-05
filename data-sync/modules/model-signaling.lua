@@ -7,8 +7,8 @@ local model = {
 
     MessageBroadcastTo =
     {
-        All,
-        AllButSender
+        All = 0,
+        AllButSender = 1
     },
 
     -- user connection state as defined by webrtc
