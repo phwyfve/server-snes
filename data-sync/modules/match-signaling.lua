@@ -113,6 +113,8 @@ function M.process_result(dispatcher, result, all_peers, all_peers_but_sender, s
   local receivers = all_peers
   if result.to == model.MessageBroadcastTo.AllButSender then
     receivers = all_peers_but_sender
+  elseif result.to == model.MessageBroadcastTo.SenderOnly then
+    receivers = { sender }
   end
 
   dispatcher.broadcast_message(result.op_code, nk.json_encode(result.message), receivers, sender)

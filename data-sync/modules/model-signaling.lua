@@ -8,7 +8,8 @@ local model = {
     MessageBroadcastTo =
     {
         All = 0,
-        AllButSender = 1
+        AllButSender = 1,
+        SenderOnly = 2,
     },
 
     -- user connection state as defined by webrtc
@@ -18,7 +19,7 @@ local model = {
         Connected = 2,
         Complete = 3,
         Failed = 4,
-        Closed = 5
+        Closed = 5,
     },
 
     -- call state 
@@ -36,13 +37,14 @@ local model = {
         CallStateInfo = 2,
         Sdp = 3,
         IceCandidate = 4,
+        CallAccepted = 5,
     },
 
     -- copy of the SignalingMetadataKeys enum as defined on C# project
     SignalingMetadataKeys = {
         Action = "action",
         NetId = "net_id",
-        JsonData = "json_data"
+        JsonData = "json_data",
     }
 
 }

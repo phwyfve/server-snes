@@ -14,7 +14,8 @@ local model = require("model-signaling")
 --   2-1) callee connect to the match receied in the notification.
 --   2-2) if callee joined match in less that 5 seconds, call state is Establishing
 --        if callee did not join match in less that 5 seconds, call state is Closed (error 408 'user could not be reached'), and the match is over.
--- 3) caller creates a peer connection and send the sdp offer to callee.
+-- 3-a) callee accepts or decline the call. if call is declined, the call will stop here.
+-- 3-b) caller creates a peer connection and send the sdp offer to callee.
 -- 4) callee receives the sdp offer, and generates an answer.
 -- 5) call establish or fail
 --   5-1) caller and callee send the peer connection state to the match
@@ -24,6 +25,8 @@ local model = require("model-signaling")
 local module_signaling = {
     call_state = model.CallState.Initializing,
     call_users_number = 0,
+    call_accepted = false,
+    sdp_offer = nil,
     user_state = {}
 }
 
@@ -163,13 +166,33 @@ function module_signaling.process_command(commandParameters)
         end
     end
 
-    -- Sdp or Ice Candidates
-    if action == model.SignalingAction.Sdp or action == model.SignalingAction.IceCandidate then
-		result = {
-            ["to"] = model.MessageBroadcastTo.AllButSender,
-            ["op_code"] = model.NetworkDataType.COMMAND_SIGNALING,
-            ["message"] = commandParameters
-        }
+    -- Sdp
+    if action == model.SignalingAction.Sdp then
+        -- forward the sdp or backup it until the callee accepts the call
+        if module_signaling.call_accepted then
+            result = {
+                ["to"] = model.MessageBroadcastTo.AllButSender,
+                ["op_code"] = model.NetworkDataType.COMMAND_SIGNALING,
+                ["message"] = commandParameters
+            }
+        else
+            print('backup sdp')
+            module_signaling.sdp_offer = {
+                ["to"] = model.MessageBroadcastTo.SenderOnly,
+                ["op_code"] = model.NetworkDataType.COMMAND_SIGNALING,
+                ["message"] = commandParameters
+            }
+        end
+    end
+
+    -- Call Accepted by callee, eventually send sdp offer if the caller already sent it to server 
+    if action == model.SignalingAction.CallAccepted then
+        print('call accepted')
+        module_signaling.call_accepted = true
+        if module_signaling.sdp_offer ~= nil then
+            print('send backuped sdp')
+            result = module_signaling.sdp_offer
+        end
     end
 
     return result
