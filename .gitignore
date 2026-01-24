@@ -58,3 +58,5 @@ sysinfo.txt
 # Crashlytics generated file
 crashlytics-build.properties
 
+/chatbot/node_modules/@heroiclabs/nakama-js/.rpt2_cache
+/chatbot/node_modules

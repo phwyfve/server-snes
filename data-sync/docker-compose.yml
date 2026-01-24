@@ -1,34 +1,49 @@
-version: '3'
 services:
-  cockroachdb:
-    container_name: cockroachdb
-    image: cockroachdb/cockroach:v19.2.5
-    command: start --insecure --store=attrs=ssd,path=/var/lib/cockroach/
-    restart: always
+  postgres:
+    container_name: postgres
+    image: postgres:16.8-alpine
+    environment:
+      - POSTGRES_DB=nakama
+      - POSTGRES_PASSWORD=REMOVED
     volumes:
-      - data:/var/lib/cockroach
+      - data:/var/lib/postgresql/data
     expose:
       - "8080"
-      - "26257"
+      - "5432"
     ports:
-      - "26257:26257"
+      - "5432:5432"
       - "8080:8080"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "nakama"]
+      interval: 3s
+      timeout: 3s
+      retries: 5
+
   nakama:
     container_name: nakama
-    image: heroiclabs/nakama:2.12.0
+    build:
+      context: .
+      dockerfile: Dockerfile
     entrypoint:
       - "/bin/sh"
       - "-ecx"
       - >
-          /nakama/nakama migrate up --database.address root@cockroachdb:26257 &&
-          exec /nakama/nakama --name nakama1 --database.address root@cockroachdb:26257 --match.max_empty_sec 30 --logger.level info --socket.max_message_size_bytes=16384 --socket.server_key=REMOVED-NAKAMA-SERVER-KEY --session.token_expiry_sec=28800
+          /nakama/nakama migrate up --database.address postgres:REMOVED@postgres:5432/nakama &&
+          exec /nakama/nakama --name nakama1 
+          --database.address postgres:REMOVED@postgres:5432/nakama 
+          --logger.level DEBUG 
+          --session.token_expiry_sec 7200
+          --runtime.path /nakama/data/modules
+          --socket.server_key=REMOVED-NAKAMA-SERVER-KEY
     restart: always
     links:
-      - "cockroachdb:db"
+      - "postgres:db"
     depends_on:
-      - cockroachdb
-    volumes:
-      - ./:/nakama/data
+      postgres:
+        condition: service_healthy
+    # Removed volume mount - modules.so is baked into the Docker image
+    # volumes:
+    #   - ./data:/nakama/data
     expose:
       - "7349"
       - "7350"
