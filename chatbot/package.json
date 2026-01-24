@@ -1,0 +1,23 @@
+{
+  "name": "arcaderoom-chatbot",
+  "version": "1.0.0",
+  "description": "Minimalist Nakama chat bot for test-room integration.",
+  "main": "arcaderoom-chatbot.ts",
+  "type": "module",
+  "scripts": {
+    "start": "npx tsx arcaderoom-chatbot.ts"
+  },
+  "dependencies": {
+    "@heroiclabs/nakama-js": "^2.5.0",
+    "eventemitter3": "^5.0.0",
+    "caskada": "^2.1.0",
+    "openai": "^4.103.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.7.0",
+    "typescript": "^5.0.0"
+  },
+  "keywords": ["nakama", "chatbot", "arcade", "websocket"],
+  "author": "",
+  "license": "MIT"
+}
