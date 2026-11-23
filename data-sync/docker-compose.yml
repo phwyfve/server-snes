@@ -4,15 +4,14 @@ services:
     image: postgres:16.8-alpine
     environment:
       - POSTGRES_DB=nakama
-      - POSTGRES_PASSWORD=REMOVED
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in data-sync/.env}
     volumes:
       - data:/var/lib/postgresql/data
     expose:
       - "8080"
       - "5432"
     ports:
-      - "5432:5432"
-      - "8080:8080"
+      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres", "-d", "nakama"]
       interval: 3s
@@ -24,17 +23,20 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in data-sync/.env}
+      NAKAMA_SERVER_KEY: ${NAKAMA_SERVER_KEY:?Set NAKAMA_SERVER_KEY in data-sync/.env}
     entrypoint:
       - "/bin/sh"
-      - "-ecx"
+      - "-ec"
       - >
-          /nakama/nakama migrate up --database.address postgres:REMOVED@postgres:5432/nakama &&
+          /nakama/nakama migrate up --database.address "postgres:$${POSTGRES_PASSWORD}@postgres:5432/nakama" &&
           exec /nakama/nakama --name nakama1 
-          --database.address postgres:REMOVED@postgres:5432/nakama 
+          --database.address "postgres:$${POSTGRES_PASSWORD}@postgres:5432/nakama"
           --logger.level DEBUG 
           --session.token_expiry_sec 7200
           --runtime.path /nakama/data/modules
-          --socket.server_key=REMOVED-NAKAMA-SERVER-KEY
+          --socket.server_key="$${NAKAMA_SERVER_KEY}"
     restart: always
     links:
       - "postgres:db"

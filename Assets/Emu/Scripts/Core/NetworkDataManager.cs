@@ -84,8 +84,6 @@ public class NetworkDataManager : MonoBehaviour
 
     public ConnectionState ConnectionState { get { return connectionState; } }
 
-    const string serverKey = "REMOVED-NAKAMA-SERVER-KEY";
-
     List<IUserPresence> _roomUsers = new List<IUserPresence>(10);
 
     [Inject]
@@ -117,10 +115,16 @@ public class NetworkDataManager : MonoBehaviour
     public async void Start()
     {
         connectionState = ConnectionState.CHECKING;
+        if (emuConfig == null || string.IsNullOrEmpty(emuConfig.serverKey))
+        {
+            Debug.LogError("Nakama serverKey must be set in emuConfig.json");
+            connectionState = ConnectionState.CLOSED;
+            return;
+        }
 #if UNITY_EDITOR
         Debug.Log($"Create Client {emuConfig.scheme}://{emuConfig.serverHost}:{emuConfig.serverPort} ");
 #endif
-        _client = new Client(emuConfig.scheme, emuConfig.serverHost, emuConfig.serverPort, serverKey, UnityWebRequestAdapter.Instance);
+        _client = new Client(emuConfig.scheme, emuConfig.serverHost, emuConfig.serverPort, emuConfig.serverKey, UnityWebRequestAdapter.Instance);
         _client.Timeout = 3600;
         RestoreSession();
     }
@@ -136,7 +140,6 @@ public class NetworkDataManager : MonoBehaviour
             if (!session.IsExpired)
             {
                 _session = session;
-                Debug.Log(_session);
                 OnStartClient();
                 return;
             }
@@ -326,7 +329,6 @@ public class NetworkDataManager : MonoBehaviour
                 if (!session.IsExpired)
                 {
                     _session = session;
-                    Debug.Log(_session);
                     OnStartClient();
                     return;
                 }
@@ -349,8 +351,6 @@ public class NetworkDataManager : MonoBehaviour
         PlayerPrefs.SetString(PrefKeyName, _session.AuthToken);
 #endif
 
-        Debug.Log(_session);
-        Debug.Log(_session.AuthToken); // raw JWT token
         Debug.LogFormat("Session user id: '{0}'", _session.UserId);
         Debug.LogFormat("Session user username: '{0}'", _session.Username);
         Debug.LogFormat("Session has expired: {0}", _session.IsExpired);

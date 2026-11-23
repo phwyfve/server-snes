@@ -68,6 +68,8 @@ public class EmuConfig
     [SerializeField]
     public int serverPort;
     [SerializeField]
+    public string serverKey;
+    [SerializeField]
     public string stunServer;
     [SerializeField]
     public string envGameFileName;

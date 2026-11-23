@@ -3,7 +3,7 @@ import { ConnectionState, ConnectionService, ConnectionEvents } from "./Connecti
 import { EventEmitter } from 'eventemitter3';
 
 class ConnectionServiceNakama extends ConnectionService {
-    #serverkey = "REMOVED-NAKAMA-SERVER-KEY";
+    #serverkey = null;
     #host = "localhost";
     #port = 8360;
     #useSSL = false;
@@ -18,7 +18,10 @@ class ConnectionServiceNakama extends ConnectionService {
         const isDev = false; //import.meta.env.DEV;
 
         super();
-        this.#serverkey = "REMOVED-NAKAMA-SERVER-KEY";
+        this.#serverkey = process.env.NAKAMA_SERVER_KEY;
+        if (!this.#serverkey) {
+            throw new Error('NAKAMA_SERVER_KEY must be set for the chatbot');
+        }
         this.#host = (isDev ? "localhost" : "neutralstate.net");
         this.#port = (isDev ? 8350 : 7350);
         this.#useSSL = (isDev ? false : true);
@@ -100,7 +103,10 @@ class ConnectionServiceNakama extends ConnectionService {
 
             try {
                 var email = `${username}@arcaderoom.ai`;
-                var password = "REMOVED-PASSWORD";
+                const password = process.env.NAKAMA_BOT_PASSWORD;
+                if (!password) {
+                    throw new Error('NAKAMA_BOT_PASSWORD must be set for the chatbot');
+                }
                 const session = await this.#client.authenticateEmail(email, password, true, username);
                 console.log("authenticate succeeded!");
                 
@@ -271,7 +277,7 @@ class ConnectionServiceNakama extends ConnectionService {
     onSocketConnected() {
         const _this = this;
         this.ConnectionState = ConnectionState.Connected;
-        console.log("Connected to the server with session:", this.#session);
+        console.log("Connected to the server");
 
         this.#socket.ondisconnect = (event) => {
             console.log("Disconnected from the server. event: " + JSON.stringify(event));

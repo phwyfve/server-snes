@@ -10,6 +10,11 @@ A minimalist Nakama chat bot that connects to the "test-room" and logs messages.
 
 2. Run the bot:
 
+    Set `NAKAMA_SERVER_KEY` to the key configured on the server and
+    `NAKAMA_BOT_PASSWORD` to a new password for the bot account. Never commit
+    these credentials (a local `.env` is ignored, but load it into the
+    environment before running the bot).
+
     npx tsx arcaderoom-chatbot.ts
 
 Or add to your launcher:

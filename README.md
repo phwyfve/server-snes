@@ -1,4 +1,4 @@
-# server-snes
+# Emulation Streaming Server
 
 ## Description
 
@@ -65,8 +65,24 @@ Copy the `data-sync` folder to `/home/admin/_emu/data-sync`:
 
 ```bash
 cd /home/admin/_emu/data-sync
+cp .env.example .env
+# Set new POSTGRES_PASSWORD and NAKAMA_SERVER_KEY values in .env.
 sudo docker-compose up -d
 ```
+
+Never commit `.env` or other deployment credentials. Set `serverKey` in
+`Assets/StreamingAssets/emuConfig.json` to the same Nakama key when building
+the Unity client. A key distributed in a client is public; enforce access
+control on the server rather than relying on this key for authorization.
+Provide your own legally redistributable game files locally; ROMs are not
+included in the public repository. Update `envGameFileName` for the file used
+by your deployment.
+
+Previously committed PostgreSQL and chatbot passwords and the Nakama key
+must be replaced in the running services. With an existing PostgreSQL data
+volume, changing `POSTGRES_PASSWORD` in `.env` alone does not change the
+database role password: rotate the role password in PostgreSQL as well.
+The original private repository retains its history; do not make it public.
 
 ### 4. Unity Headless Game Server Installation
 
