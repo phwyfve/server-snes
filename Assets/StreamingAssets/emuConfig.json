@@ -1,10 +1,11 @@
 {
-    "serverHost": "3.127.228.233",
+    "serverHost": "127.0.0.1",
 	"serverPort": "7350",
 	"serverKey": "",
-	"stunServer": "stun:pranafun.org:3478",
+	"serverDeviceId": "",
+	"stunServer": "stun:stun.l.google.com:19302",
 	"envMatch": "super street fighter II",
 	"envGameFileName": "Super Street Fighter II (Europe).sfc",
-	"nativeLogLevel": "2",
+	"nativeLogLevel": "3",
 	"scheme": "http"
 }

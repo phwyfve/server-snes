@@ -143,7 +143,10 @@ namespace Emu {
 
         public class Wrapper {
             public static List<float> AudioBatch = new List<float>(65536);
-            public static List<short> AudioRtcBatch = new List<short>(65536);
+            // Raised for every batch of audio produced by the core: (samples, frame count, sample rate).
+            // The samples are only valid during the call.
+            public static Action<IntPtr, int, int> AudioSampleBatchReady;
+            public static int AudioSampleRate = 32040;
             public static int BatchPosition;
             private PixelFormat _pixelFormat;
             private bool _requiresFullPath;
@@ -280,23 +283,15 @@ namespace Emu {
             }
 
             private unsafe void RetroAudioSampleBatch(short* data, uint frames) {
-                for (int i = 0; i < frames * 2; ++i) {
-
-                    // TODO : uncomment when streaming pipeline works with 32KHz samples.
-                    // if(peerConnectionManagerInstance.HasActiveConnection)
-                    // {
-                    //     AudioRtcBatch.Add(data[i]);
-                    // }
-                    // else
-                    // {
-                    //     AudioRtcBatch.Clear();
-                    // }
+                // Interleaved stereo 16 bit PCM, at the sample rate of the core.
+                AudioSampleBatchReady?.Invoke((IntPtr)data, (int)frames, AudioSampleRate);
 #if UNITY_EDITOR
+                for (int i = 0; i < frames * 2; ++i) {
                     float value = data[i] * 0.000030517578125f; /* -32768..32767 to -1..0.999969482421875 */
                     value = Mathf.Clamp(value, -1.0f, 1.0f); // Unity's audio only takes values between -1 and 1.
                     AudioBatch.Add(value);
-#endif
                 }
+#endif
             }
 
             private void RetroInputPoll() {
@@ -392,6 +387,8 @@ namespace Emu {
 
                 _av = new SystemAVInfo();
                 Libretro.RetroGetSystemAVInfo(ref _av);
+
+                AudioSampleRate = (int)Math.Round(_av.timing.sample_rate);
 
                 var audioConfig = AudioSettings.GetConfiguration();
                 audioConfig.sampleRate = (int)_av.timing.sample_rate;

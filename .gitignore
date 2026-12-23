@@ -65,3 +65,16 @@ crashlytics-build.properties
 /data-sync/.env
 /data-sync/.cookie
 /chatbot/.env
+
+# Game files are not redistributable: provide your own locally
+/Assets/StreamingAssets/*.sfc
+/Assets/StreamingAssets/*.sfc.meta
+/Assets/StreamingAssets/*.smc
+/Assets/StreamingAssets/*.smc.meta
+*.save
+*.save.meta
+
+# Downloads and objects of unityplugin/build-linux.sh
+/unityplugin/.deps/
+/launcher-worker/node_modules
+/launcher-worker/log.txt

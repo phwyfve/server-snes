@@ -458,33 +458,22 @@ void SimplePeerConnection::AddStreams(bool audio_only) {
   rtc::scoped_refptr<webrtc::MediaStreamInterface> stream =
       g_peer_connection_factory->CreateLocalMediaStream(kStreamId);
 
-/*  cricket::AudioOptions audio_options;
-  audio_options.echo_cancellation = absl::optional<bool>(false);
-  audio_options.auto_gain_control = absl::optional<bool>(false);
-  audio_options.noise_suppression = absl::optional<bool>(false);
-  audio_options.highpass_filter = absl::optional<bool>(false);
-  audio_options.stereo_swapping = absl::optional<bool>(false);
-  audio_options.typing_detection = absl::optional<bool>(false);
-//  audio_options.recording_sample_rate = absl::optional<unsigned int>(32040);
-//  audio_options.playout_sample_rate = absl::optional<unsigned int>(32040);
-//  audio_options.aecm_generate_comfort_noise = absl::optional<bool>(false);
-//  audio_options.experimental_agc = absl::optional<bool>(false);
-//  audio_options.extended_filter_aec = absl::optional<bool>(false);
-//  audio_options.delay_agnostic_aec = absl::optional<bool>(false);
-  audio_options.experimental_ns = absl::optional<bool>(false);
-//  audio_options.intelligibility_enhancer = absl::optional<bool>(false);
-//  audio_options.level_control = absl::optional<bool>(false);
-  audio_options.residual_echo_detector = absl::optional<bool>(false);
-  audio_options.audio_network_adaptor = absl::optional<bool>(true);
-  customAudioSource = CustomLocalAudioSource::Create(kAudioLabel, audio_options);
-  rtc::scoped_refptr<webrtc::AudioTrackInterface> audio_track (
-	  g_peer_connection_factory->CreateAudioTrack (
-	  kAudioLabel, customAudioSource));
-*/
-rtc::scoped_refptr<webrtc::AudioTrackInterface> audio_track(
+  // The audio is game music, not a microphone: the voice processing chain
+  // (echo canceller, noise suppression, gain control, high pass filter)
+  // only damages it.
+  cricket::AudioOptions audio_options;
+  audio_options.echo_cancellation = false;
+  audio_options.auto_gain_control = false;
+  audio_options.noise_suppression = false;
+  audio_options.highpass_filter = false;
+  audio_options.typing_detection = false;
+  audio_options.experimental_agc = false;
+  audio_options.experimental_ns = false;
+  audio_options.residual_echo_detector = false;
+  rtc::scoped_refptr<webrtc::AudioTrackInterface> audio_track(
       g_peer_connection_factory->CreateAudioTrack(
-          kAudioLabel, g_peer_connection_factory->CreateAudioSource(
-                           cricket::AudioOptions())));
+          kAudioLabel,
+          g_peer_connection_factory->CreateAudioSource(audio_options)));
   stream->AddTrack(audio_track);
   
   if (!audio_only) {
@@ -663,10 +652,11 @@ void SimplePeerConnection::PushFrame (I420VideoFrame* frame, int trackId)
 	}
 }
 
+// The audio device module is shared by all the peer connections: audio is
+// pushed once, whatever the number of connected players.
 void SimplePeerConnection::PushAudioSample (short* data, int nbFrames, int samplingFreqHz, int nChannels) {
-  // TODO actually webrtc crash when playing a sample different than 44100Hz. snes sample is 32000Hz so the audio will not be pushed :(
-  if(samplingFreqHz == 44100) {
-    ((emu::CustomAudioDeviceModule*)_adm.get())->PushAudioSample (data, nbFrames, samplingFreqHz, nChannels); 
+  if (_adm) {
+    static_cast<emu::CustomAudioDeviceModule*>(_adm.get())->PushAudioSample (data, nbFrames, samplingFreqHz, nChannels);
   }
 }
 

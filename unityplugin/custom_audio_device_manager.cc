@@ -35,6 +35,21 @@ using namespace webrtc;
 constexpr int kFrameLengthUs = 10000;
 constexpr int kFramesPerSecond = rtc::kNumMicrosecsPerSec / kFrameLengthUs;
 
+// Pushed audio (PushAudioSample) is always delivered to WebRTC as 48 kHz
+// stereo, whatever the rate of the source: emulator cores use rates such as
+// 32040 Hz that are not a whole number of samples per 10 ms frame.
+constexpr int kPushOutputRateHz = 48000;
+constexpr int kPushOutputChannels = 2;
+constexpr size_t kPushOutputFrames = kPushOutputRateHz / kFramesPerSecond;
+// Amount of audio kept buffered to absorb the jitter of the producer, which
+// delivers one burst per emulated video frame.
+constexpr double kPushTargetBufferSec = 0.06;
+// Above this the oldest audio is dropped so that latency stays bounded.
+constexpr double kPushMaxBufferSec = 0.25;
+// Largest correction of the resampling ratio used to follow the producer's
+// clock (0.5% is not audible as a pitch change).
+constexpr double kPushMaxRateAdjust = 0.005;
+
 // CustomAudioDeviceModuleImpl implements an AudioDevice module that can act both as a
 // capturer and a renderer. It will use 10ms audio frames.
 class CustomAudioDeviceModuleImpl
@@ -112,6 +127,10 @@ class CustomAudioDeviceModuleImpl
   }
 
   int32_t StartRecording() override {
+    {
+      MutexLock fifo_lock(&fifo_lock_);
+      ResetFifo();
+    }
     MutexLock lock(&lock_);
     capturing_ = true;
     return 0;
@@ -133,16 +152,36 @@ class CustomAudioDeviceModuleImpl
     return capturing_;
   }
 
+  // Appends |nbFrames| frames of interleaved 16 bit PCM to the capture FIFO.
+  // Can be called from any thread, with any number of frames and at any
+  // sample rate: ProcessAudio() resamples and cuts the stream into the 10 ms
+  // frames WebRTC expects.
   void PushAudioSample (short* sample, int nbFrames, int SamplingFreqHz, int nChannels) override {
-    MutexLock lock(&lock_);
-    this->nChannels = nChannels;
-    this->SamplingFreqHz = SamplingFreqHz;
-    recording_buffer_.SetData(
-        CustomAudioDeviceModuleImpl::SamplesPerFrame(SamplingFreqHz) * nChannels,
-        [&](rtc::ArrayView<int16_t> data) {
-          std::copy(data.begin(), data.end(), sample);
-          return data.size();
-        });
+    if (sample == nullptr || nbFrames <= 0 || SamplingFreqHz <= 0 || nChannels <= 0)
+      return;
+    MutexLock lock(&fifo_lock_);
+    if (SamplingFreqHz != fifo_rate_hz_) {
+      fifo_rate_hz_ = SamplingFreqHz;
+      ResetFifo();
+    }
+    // The FIFO always holds stereo frames.
+    fifo_.reserve(fifo_.size() + static_cast<size_t>(nbFrames) * 2);
+    for (int i = 0; i < nbFrames; ++i) {
+      const short* frame = sample + static_cast<size_t>(i) * nChannels;
+      fifo_.push_back(frame[0]);
+      fifo_.push_back(nChannels > 1 ? frame[1] : frame[0]);
+    }
+    // Nobody is consuming, or the consumer is late: keep the newest audio.
+    const size_t max_frames =
+        static_cast<size_t>(fifo_rate_hz_ * kPushMaxBufferSec);
+    if (fifo_.size() / 2 > max_frames) {
+      const size_t target_frames =
+          static_cast<size_t>(fifo_rate_hz_ * kPushTargetBufferSec);
+      const size_t drop_frames = fifo_.size() / 2 - target_frames;
+      fifo_.erase(fifo_.begin(), fifo_.begin() + drop_frames * 2);
+      fifo_pos_ = 0.0;
+    }
+    fifo_used_ = true;
   }
 
   // Blocks until the Renderer refuses to receive data.
@@ -160,17 +199,13 @@ class CustomAudioDeviceModuleImpl
  private:
   void ProcessAudio() {
     MutexLock lock(&lock_);
-    if (capturing_) {
-      // Capture 10ms of audio. 2 bytes per sample.
+    if (capturing_ && audio_callback_ && FillCaptureFrame()) {
+      // 10ms of 48 kHz stereo audio, 2 bytes per sample.
       uint32_t new_mic_level = 0;
-      if (recording_buffer_.size() > 0) {
-        audio_callback_->RecordedDataIsAvailable(
-            recording_buffer_.data(),
-            recording_buffer_.size() / this->nChannels,
-            2 * this->nChannels, this->nChannels,
-            this->SamplingFreqHz, 0, 0, 0, false, new_mic_level);
-        recording_buffer_.Clear();
-      }
+      audio_callback_->RecordedDataIsAvailable(
+          capture_frame_, kPushOutputFrames, 2 * kPushOutputChannels,
+          kPushOutputChannels, kPushOutputRateHz, 0, 0, 0, false,
+          new_mic_level);
     }
     if (rendering_) {
       size_t samples_out = 0;
@@ -189,6 +224,61 @@ class CustomAudioDeviceModuleImpl
       }
     }
   }
+  void ResetFifo() RTC_EXCLUSIVE_LOCKS_REQUIRED(fifo_lock_) {
+    fifo_.clear();
+    fifo_pos_ = 0.0;
+    fifo_primed_ = false;
+  }
+
+  // Produces the next 10 ms of 48 kHz stereo audio in |capture_frame_| from
+  // the FIFO. Returns false as long as nothing was ever pushed.
+  // The FIFO is resampled by linear interpolation. The ratio follows the fill
+  // level of the FIFO, so the stream never drifts away from the producer:
+  // without this the FIFO slowly empties or overflows, which is heard as
+  // periodic crackling.
+  bool FillCaptureFrame() {
+    MutexLock lock(&fifo_lock_);
+    if (!fifo_used_)
+      return false;
+    std::fill(std::begin(capture_frame_), std::end(capture_frame_), 0);
+
+    const double available = static_cast<double>(fifo_.size() / 2) - fifo_pos_;
+    const double target = fifo_rate_hz_ * kPushTargetBufferSec;
+    if (!fifo_primed_) {
+      // (Re)buffering after a start or an underrun: send silence.
+      if (available < target)
+        return true;
+      fifo_primed_ = true;
+    }
+
+    double error = (available - target) / target;
+    error = std::max(-1.0, std::min(1.0, error));
+    const double step = (static_cast<double>(fifo_rate_hz_) / kPushOutputRateHz) *
+                        (1.0 + kPushMaxRateAdjust * error);
+    // Interpolation reads one frame after the current position.
+    if (available < step * kPushOutputFrames + 2.0) {
+      fifo_primed_ = false;
+      return true;
+    }
+
+    double pos = fifo_pos_;
+    for (size_t i = 0; i < kPushOutputFrames; ++i) {
+      const size_t index = static_cast<size_t>(pos);
+      const double frac = pos - static_cast<double>(index);
+      const int16_t* a = &fifo_[index * 2];
+      const int16_t* b = a + 2;
+      for (int c = 0; c < kPushOutputChannels; ++c) {
+        capture_frame_[i * kPushOutputChannels + c] =
+            static_cast<int16_t>(a[c] + (b[c] - a[c]) * frac);
+      }
+      pos += step;
+    }
+    const size_t consumed = static_cast<size_t>(pos);
+    fifo_.erase(fifo_.begin(), fifo_.begin() + consumed * 2);
+    fifo_pos_ = pos - static_cast<double>(consumed);
+    return true;
+  }
+
   TaskQueueFactory* const task_queue_factory_;
   const std::unique_ptr<Capturer> capturer_ RTC_GUARDED_BY(lock_);
   const std::unique_ptr<Renderer> renderer_ RTC_GUARDED_BY(lock_);
@@ -202,13 +292,18 @@ class CustomAudioDeviceModuleImpl
   rtc::Event done_capturing_;
 
   std::vector<int16_t> playout_buffer_ RTC_GUARDED_BY(lock_);
-  rtc::BufferT<int16_t> recording_buffer_ RTC_GUARDED_BY(lock_);
   std::unique_ptr<rtc::TaskQueue> task_queue_;
 
-  // Custom audoi capture
-  int SamplingFreqHz = 44100;
-  int nChannels = 2;
-  
+  // Custom audio capture. The FIFO has its own lock so that the producer
+  // never waits for the WebRTC audio pipeline.
+  Mutex fifo_lock_;
+  std::vector<int16_t> fifo_ RTC_GUARDED_BY(fifo_lock_);
+  // Fractional read position in the first frame of the FIFO.
+  double fifo_pos_ RTC_GUARDED_BY(fifo_lock_) = 0.0;
+  int fifo_rate_hz_ RTC_GUARDED_BY(fifo_lock_) = 32000;
+  bool fifo_primed_ RTC_GUARDED_BY(fifo_lock_) = false;
+  bool fifo_used_ RTC_GUARDED_BY(fifo_lock_) = false;
+  int16_t capture_frame_[kPushOutputFrames * kPushOutputChannels] = {};
 };
 
 

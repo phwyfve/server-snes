@@ -70,6 +70,8 @@ public class EmuConfig
     [SerializeField]
     public string serverKey;
     [SerializeField]
+    public string serverDeviceId;
+    [SerializeField]
     public string stunServer;
     [SerializeField]
     public string envGameFileName;

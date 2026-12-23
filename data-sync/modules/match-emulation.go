@@ -4,10 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-		"fmt"
-		"strings"
-		"net/http"
-		"bytes"
+	"bytes"
+	"fmt"
+	"net/http"
+	"os"
+	"strings"
 
 	"github.com/heroiclabs/nakama-common/runtime"
 )
@@ -34,14 +35,25 @@ func romFileName(matchId string) string {
 
 // runEmulationGameServer posts the emulation game server request to the external endpoint.
 func runEmulationGameServer(logger runtime.Logger, game, matchId string) {
-	url := "http://3.127.228.233:5000/game"
+	// The launcher runs on the host, next to the Unity game server build.
+	url := os.Getenv("EMU_LAUNCHER_URL")
+	if url == "" {
+		url = "http://host.docker.internal:5000/game"
+	}
 	body := map[string]string{"game": game, "match": matchId}
 	content, err := json.Marshal(body)
 	if err != nil {
 		logger.Error("Failed to marshal request body: %v", err)
 		return
 	}
-	resp, err := http.Post(url, "application/json", bytes.NewBuffer(content))
+	req, err := http.NewRequest(http.MethodPost, url, bytes.NewBuffer(content))
+	if err != nil {
+		logger.Error("Failed to create launcher request: %v", err)
+		return
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Launcher-Token", os.Getenv("EMU_LAUNCHER_TOKEN"))
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		logger.Error("HTTP POST failed: %v", err)
 		return

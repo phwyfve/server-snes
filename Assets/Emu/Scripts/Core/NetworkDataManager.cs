@@ -80,14 +80,14 @@ public class DataMessageEvent : UnityEvent<long,string> { }
 
 public class NetworkDataManager : MonoBehaviour
 {
-    ConnectionState connectionState = ConnectionState.NEW;
+    protected ConnectionState connectionState = ConnectionState.NEW;
 
     public ConnectionState ConnectionState { get { return connectionState; } }
 
     List<IUserPresence> _roomUsers = new List<IUserPresence>(10);
 
     [Inject]
-    EmuConfig emuConfig;
+    protected EmuConfig emuConfig;
 
     [Inject]
     private CommandLineArguments commandLine;

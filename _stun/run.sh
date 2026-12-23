@@ -1,7 +1,10 @@
- docker run -d --network=host coturn/coturn \
+#!/bin/sh
+# STUN server. Only needed when no public STUN server is used: set the same
+# address in emuConfig.json (stunServer) and in the web app build.
+: "${FQDN:?Set FQDN to the public host name of the machine}"
+docker run -d --restart always --name stun --network=host coturn/coturn \
             -n --log-file=stdout \
-            --min-port=49160 --max-port=49200 \
-            --lt-cred-mech --fingerprint \
+            --stun-only \
+            --fingerprint \
             --no-multicast-peers --no-cli \
-            --no-tlsv1 --no-tlsv1_1 \
-            --realm=www.pranafun.org
+            --realm="$FQDN"

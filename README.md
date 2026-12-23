@@ -21,88 +21,97 @@ This repository contains a Unity-based SNES game streaming system with the follo
 
 ## Installation
 
-### Prerequisites
+Everything runs on one Linux machine (Ubuntu 22.04 or later). `docs/RESURRECTION.md`
+describes the state of each component and what is left to do.
 
-On a Linux VM, install Docker and npm:
+In the examples `example.org` is the public host name of the machine and
+`/home/admin/_emu` the installation folder.
+
+### 1. Prerequisites
 
 ```bash
-apt update
-apt install docker docker-compose npm
-mkdir /home/admin/_emu
+sudo apt install docker.io docker-compose-v2 nodejs npm certbot libx11-6
 ```
 
-### 1. SSL Certificates (Let's Encrypt)
-
-Install Certbot with Nginx update method:
-
 ```bash
-apt-get install certbot python-certbot-nginx
-certbot --nginx
+sudo certbot certonly --standalone -d example.org
 ```
 
-Generate SSL certificates:
+### 2. Native WebRTC plugin
+
+`Assets/EmuServer/Plugins/LinuxX64/libwebrtc_unity_plugin.so` is committed. To
+rebuild it after a change in `unityplugin/` (no Chromium checkout needed):
 
 ```bash
-letsencrypt certonly -a webroot --webroot-path=/var/www/html -d pranafun.org
+sudo apt install libx11-dev
 ```
 
-Your certificates will be located at:
-- `/etc/letsencrypt/live/pranafun.org/fullchain.pem`
-- `/etc/letsencrypt/live/pranafun.org/privkey.pem`
-
-### 2. Launcher Installation
-Copy the `launcher-worker` folder to `/home/admin/_emu/launcher-worker`:
-
 ```bash
-cd /home/admin/_emu/launcher-worker
-npm install
-sudo ./run.sh
+./unityplugin/build-linux.sh
 ```
 
-### 3. Multiplayer Data Synchronization Server Installation
+### 3. Unity headless game server
 
-Copy the `data-sync` folder to `/home/admin/_emu/data-sync`:
+Open the project with Unity 2020.3 LTS (Linux build support installed) and use
+`Build Tool > Build Linux Server`, or from a shell:
 
 ```bash
-cd /home/admin/_emu/data-sync
+Unity -batchmode -quit -projectPath . -buildTarget StandaloneLinux64 -executeMethod Emu.Editor.BatchBuild.BuildLinuxServer -logFile -
+```
+
+Copy the content of `Builds/EmuServerLinux` to `/home/admin/_emu/worker`, then in
+`/home/admin/_emu/worker/EmuServer_x64_Data/StreamingAssets`:
+
+- edit `emuConfig.json`: `serverKey` is the `NAKAMA_SERVER_KEY` of step 4,
+  `serverDeviceId` is the Nakama login of the game server, a private value
+  that must start with `4server4` (for example `4server4-` followed by the
+  output of `openssl rand -hex 16`);
+- add your game files. ROMs are not part of this repository: provide your own,
+  legally obtained. The file names expected for each game of the web app are
+  listed in `data-sync/modules/match-emulation.go` (`romFileName`).
+
+### 4. Nakama, PostgreSQL and nginx
+
+```bash
+cd data-sync
 cp .env.example .env
-# Set new POSTGRES_PASSWORD and NAKAMA_SERVER_KEY values in .env.
-sudo docker-compose up -d
 ```
 
-Never commit `.env` or other deployment credentials. Set `serverKey` in
-`Assets/StreamingAssets/emuConfig.json` to the same Nakama key when building
-the Unity client. A key distributed in a client is public; enforce access
-control on the server rather than relying on this key for authorization.
-Provide your own legally redistributable game files locally; ROMs are not
-included in the public repository. Update `envGameFileName` for the file used
-by your deployment.
-
-Previously committed PostgreSQL and chatbot passwords and the Nakama key
-must be replaced in the running services. With an existing PostgreSQL data
-volume, changing `POSTGRES_PASSWORD` in `.env` alone does not change the
-database role password: rotate the role password in PostgreSQL as well.
-The original private repository retains its history; do not make it public.
-
-### 4. Unity Headless Game Server Installation
+Fill in `.env` (host name, web app folder, secrets), then:
 
 ```bash
-mkdir /home/admin/_emu/worker
+sudo docker compose up -d --build
 ```
 
-Zip and copy the build output to the `worker` folder.
+nginx listens on `HTTPS_PORT` (9443 by default): it serves the web app under
+`/arcaderoom/` and proxies the Nakama API and websocket. Nakama itself is only
+bound to localhost. Open `HTTPS_PORT`/tcp and the UDP ports used by WebRTC in
+the firewall, and keep port 5000 (launcher) closed.
 
-### 5. WebApp Installation
+Never commit `.env` or a filled `emuConfig.json`.
 
-Refer to the `arcade-room-js` repository to build the `dist.zip` archive:
+### 5. Launcher
+
+The launcher starts one game server per match, on request of the Nakama module.
 
 ```bash
-mkdir /home/admin/_emu/webapp
-cd /home/admin/_emu/webapp
-unzip dist.zip
-mkdir dist/arcaderoom
-cp dist/index.html dist/arcaderoom/index.html
+cd launcher-worker
+npm install
+LAUNCHER_TOKEN=<EMU_LAUNCHER_TOKEN of data-sync/.env> ./run.sh
 ```
+
+`EMU_WORKER_BIN` overrides the path of the game server
+(`/home/admin/_emu/worker/EmuServer_x64` by default).
+
+### 6. WebApp
+
+Build the `arcade-room-js` repository (see its `.env.example`) and copy its
+`dist` folder to the `WEBAPP_DIST` folder of `data-sync/.env`.
+
+### 7. STUN (optional)
+
+`emuConfig.json` and the web app use a public STUN server by default.
+`_stun/run.sh` starts your own.
 
 ---
 
@@ -130,6 +139,16 @@ The streaming uses the WebRTC library (Google Chromium C++) integrated into a C#
 
 - Data is converted from ARGB 16-bit to YUV I420 (native WebRTC format)
 - The pointer to the YUV array is sent to the C++ WebRTC API and transmitted over the network
+
+#### Audio Pipeline
+
+**Files:** [`Assets/EmuServer/Scripts/Core/IEmuAudioSource.cs`](Assets/EmuServer/Scripts/Core/IEmuAudioSource.cs), [`unityplugin/custom_audio_device_manager.cc`](unityplugin/custom_audio_device_manager.cc)
+
+- The libretro core produces one batch of stereo 16-bit samples per emulated video frame, at its own sample rate (32040 Hz for snes9x)
+- Each batch is pushed as is to the plugin (`PushAudioSample`), which stores it in a FIFO
+- The custom audio device module of the plugin reads the FIFO every 10 ms, resamples it to 48 kHz stereo and delivers it to WebRTC as if it came from a microphone. The resampling ratio follows the fill level of the FIFO, so the emulator clock and the audio clock cannot drift apart
+- The voice processing of WebRTC (echo cancellation, noise suppression, gain control) is disabled for this track
+- The web app asks for stereo Opus at 128 kbit/s in its SDP offer
 
 #### 3. Receive Frames Pipeline
 

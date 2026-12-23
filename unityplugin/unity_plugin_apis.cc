@@ -284,12 +284,9 @@ void PushFrame (int peer_connection_id, int trackId)
 		g_andyFrames[trackId].get (), trackId);
 }
 
+// The audio device is shared by all the peer connections: peer_connection_id is ignored.
 void PushAudioSample (int peer_connection_id, short* data, int nbFrames, int samplingFreqHz, int nChannels){
-        if (!g_peer_connection_map.count (peer_connection_id))
-                return;
-        g_peer_connection_map[peer_connection_id]->PushAudioSample (
-                data, nbFrames, samplingFreqHz, nChannels);
-
+        SimplePeerConnection::PushAudioSample (data, nbFrames, samplingFreqHz, nChannels);
 }
 
 /*enum LoggingSeverity {

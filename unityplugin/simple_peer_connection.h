@@ -70,7 +70,7 @@ class SimplePeerConnection : public webrtc::PeerConnectionObserver,
   // additional public functions
   // Push a frame on the wire
   void PushFrame (I420VideoFrame *frame, int trackId = 0);
-  void PushAudioSample (short* data, int nbFrames, int samplingFreqHz, int nChannels);
+  static void PushAudioSample (short* data, int nbFrames, int samplingFreqHz, int nChannels);
   void RegisterOnIceConnectionStateChange (ICECONNECTIONSTATECHANGE_CALLBACK callback);
 
  protected:
