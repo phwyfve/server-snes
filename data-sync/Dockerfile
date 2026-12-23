@@ -9,13 +9,10 @@ WORKDIR /backend
 COPY modules/go.mod ./
 COPY modules/*.go ./
 
-# Install Nakama runtime package explicitly
-RUN go get github.com/heroiclabs/nakama-common/runtime
-
-# Download dependencies, tidy, and vendor them
-# go mod vendor creates a vendor/ directory with exact dependency copies
-# This ensures reproducible builds and matches Nakama's recommended workflow
-RUN go mod download && go mod tidy && go mod vendor
+# Resolve and vendor the dependencies. The version of nakama-common is the one
+# pinned in go.mod: it must match the Nakama release of stage 2, so never
+# "go get" the latest one here.
+RUN go mod tidy && go mod vendor
 
 # Build the plugin using vendored dependencies
 # Must match Nakama's build environment exactly:

@@ -1,17 +1,19 @@
+# Project and container names are prefixed so that they cannot collide with
+# other compose projects of the machine.
+name: arcaderoom
+
 services:
   postgres:
-    container_name: postgres
+    container_name: arcaderoom-postgres
     image: postgres:16.8-alpine
     environment:
       - POSTGRES_DB=nakama
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in data-sync/.env}
     volumes:
       - data:/var/lib/postgresql/data
+    # Only reachable by the nakama container: nothing is published on the host.
     expose:
-      - "8080"
       - "5432"
-    ports:
-      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres", "-d", "nakama"]
       interval: 3s
@@ -19,7 +21,7 @@ services:
       retries: 5
 
   nakama:
-    container_name: nakama
+    container_name: arcaderoom-nakama
     build:
       context: .
       dockerfile: Dockerfile
@@ -40,6 +42,7 @@ services:
           --database.address "postgres:$${POSTGRES_PASSWORD}@postgres:5432/nakama"
           --logger.level ${NAKAMA_LOG_LEVEL:-INFO}
           --session.token_expiry_sec 7200
+          --socket.max_message_size_bytes 65536
           --runtime.path /nakama/data/modules
           --socket.server_key="$${NAKAMA_SERVER_KEY}"
           --console.password="$${NAKAMA_CONSOLE_PASSWORD}"
@@ -63,12 +66,12 @@ services:
       - "127.0.0.1:7350:7350"
       - "127.0.0.1:7351:7351"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:7350/"]
+      test: ["CMD", "/nakama/nakama", "healthcheck"]
       interval: 10s
       timeout: 5s
       retries: 5
   nginx:
-    container_name: nginx
+    container_name: arcaderoom-nginx
     image: nginx
     restart: always
     depends_on:
