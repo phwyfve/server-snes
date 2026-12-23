@@ -23,10 +23,11 @@ const (
 )
 
 // romFileName returns the ROM file name for a given match label.
+// The keys must be lower case: the label is lowered before the lookup.
 func romFileName(matchId string) string {
 	roms := map[string]string{
 		"earthworm jim":           "Earthworm Jim (USA).sfc",
-		"super street fighter II": "Super Street Fighter II (Europe).sfc",
+		"super street fighter ii": "Super Street Fighter II (Europe).sfc",
 		"earthbound":              "Earthbound (U) [f1].smc",
 		"tetris attack":           "Tetris Attack (USA) (En,Ja).sfc",
 	}
